@@ -25,7 +25,6 @@
 - RQESController.swift
 
 # Extensions (trivial / SwiftUI-only; String+Extensions is intentionally measured)
-- Assembler+Extensions.swift
 - Resolver+Extensions.swift
 - Document+Extensions.swift
 - View+Extensions.swift

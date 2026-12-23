@@ -59,7 +59,10 @@ private struct LocalizationControllerKey: EnvironmentKey {
     if ProcessInfo.processInfo.environment["XCODE_RUNNING_FOR_PREVIEWS"] == "1" {
       return PreviewLocalizationController()
     } else {
-      return DIGraph.shared.resolver.force(LocalizationController.self)
+      return LocalizationControllerImpl(
+        config: EudiRQESUi.requireConfig(),
+        locale: Locale.current
+      )
     }
   }
 }

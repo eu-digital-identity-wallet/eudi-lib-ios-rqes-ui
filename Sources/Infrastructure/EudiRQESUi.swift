@@ -14,13 +14,14 @@
  * limitations under the License.
  */
 import UIKit
+import os
 import RqesKit
 
 public final actor EudiRQESUi {
   
-  private static let _shared: InstanceSnapshot = .init()
-  private static let _config: ConfigSnapshot = .init()
-  private static let _theme: ThemeSnapshot = .init()
+  private static let _shared = OSAllocatedUnfairLock<EudiRQESUi?>(initialState: nil)
+  private static let _config = OSAllocatedUnfairLock<(any EudiRQESUiConfig)?>(initialState: nil)
+  private static let _theme = OSAllocatedUnfairLock<ThemeManager?>(initialState: nil)
   
   @MainActor private let router: any RouterGraph
   @MainActor private var viewController: UIViewController?
@@ -37,9 +38,10 @@ public final actor EudiRQESUi {
     FileManager.default.deleteSignedDocuments()
     DIGraph.shared.load()
     self.router = RouterGraphImpl()
-    Self._config.value = config
-    Self._theme.value = ThemeManager(theme: config.theme)
-    Self._shared.value = self
+    let theme = ThemeManager(theme: config.theme)
+    Self._config.withLock { $0 = config }
+    Self._theme.withLock { $0 = theme }
+    Self._shared.withLock { $0 = self }
   }
   
   @MainActor
@@ -56,9 +58,10 @@ public final actor EudiRQESUi {
     self.state = state
     self.rqesService = rqesService
     self.rqesServiceAuthorized = rqesServiceAuthorized
-    Self._config.value = config
-    Self._theme.value = ThemeManager(theme: config.theme)
-    Self._shared.value = self
+    let theme = ThemeManager(theme: config.theme)
+    Self._config.withLock { $0 = config }
+    Self._theme.withLock { $0 = theme }
+    Self._shared.withLock { $0 = self }
   }
   
   @MainActor
@@ -118,7 +121,7 @@ public final actor EudiRQESUi {
 public extension EudiRQESUi {
   
   nonisolated static func instance() throws -> EudiRQESUi {
-    guard let instance = Self._shared.value else {
+    guard let instance = Self._shared.withLock({ $0 }) else {
       throw EudiRQESUiError.notInitialized
     }
     return instance
@@ -128,21 +131,21 @@ public extension EudiRQESUi {
 extension EudiRQESUi {
   
   nonisolated static func requireInstance() -> EudiRQESUi {
-    guard let instance = Self._shared.value else {
+    guard let instance = Self._shared.withLock({ $0 }) else {
       fatalError(EudiRQESUiError.notInitialized.localizedDescription)
     }
     return instance
   }
   
   nonisolated static func requireConfig() -> (any EudiRQESUiConfig) {
-    guard let config = Self._config.value else {
+    guard let config = Self._config.withLock({ $0 }) else {
       fatalError(EudiRQESUiError.notInitialized.localizedDescription)
     }
     return config
   }
   
   nonisolated static func requireTheme() -> (any ThemeProtocol) {
-    guard let theme = Self._theme.value?.theme else {
+    guard let theme = Self._theme.withLock({ $0 })?.theme else {
       fatalError(EudiRQESUiError.notInitialized.localizedDescription)
     }
     return theme
@@ -223,7 +226,7 @@ extension EudiRQESUi {
 private extension EudiRQESUi {
   
   nonisolated static func getConfig() throws -> (any EudiRQESUiConfig) {
-    guard let config = Self._config.value else {
+    guard let config = Self._config.withLock({ $0 }) else {
       throw EudiRQESUiError.notInitialized
     }
     return config
@@ -279,18 +282,6 @@ private extension EudiRQESUi {
   
   func updateAuthorizationCode(with code: String) async {
     session = session.copy(code: code)
-  }
-}
-
-private extension EudiRQESUi {
-  final class ConfigSnapshot: @unchecked Sendable {
-    var value: (any EudiRQESUiConfig)? = nil
-  }
-  final class InstanceSnapshot: @unchecked Sendable {
-    var value: EudiRQESUi? = nil
-  }
-  final class ThemeSnapshot: @unchecked Sendable {
-    var value: ThemeManager? = nil
   }
 }
 

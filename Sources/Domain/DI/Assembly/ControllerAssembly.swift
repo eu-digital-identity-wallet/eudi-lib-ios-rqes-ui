@@ -21,14 +21,6 @@ final class ControllerAssembly: Assembly {
   
   func assemble(container: Container) {
     
-    container.register(LocalizationController.self) { r in
-      LocalizationControllerImpl(
-        config: EudiRQESUi.requireConfig(),
-        locale: Locale.current
-      )
-    }
-    .inObjectScope(ObjectScope.container)
-    
     container.register(LogController.self) { r in
       LogControllerImpl(config: EudiRQESUi.requireConfig())
     }

@@ -1029,14 +1029,6 @@ import RqesKit
 
 
 
-// MARK: - Mocks generated from file: '../Sources/Domain/Extension/Assembler+Extensions.swift'
-
-import Cuckoo
-import Swinject
-@testable import EudiRQESUi
-
-
-
 // MARK: - Mocks generated from file: '../Sources/Domain/Extension/Document+Extensions.swift'
 
 import Cuckoo
@@ -1656,6 +1648,7 @@ public class EudiRQESUiConfigStub:EudiRQESUiConfig, @unchecked Sendable {
 
 import Cuckoo
 import UIKit
+import os
 import RqesKit
 @testable import EudiRQESUi
 

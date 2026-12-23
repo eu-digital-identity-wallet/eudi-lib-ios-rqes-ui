@@ -107,13 +107,16 @@ final class TestLocalizationController: XCTestCase {
     XCTAssertTrue(env.localizationController is PreviewLocalizationController)
   }
 
-  /// Initializes the SDK so that DIGraph is loaded and _config is set.
+  /// Initializes the SDK, because the default value reads its config.
   @MainActor
-  func testEnvironmentValuesLocalizationController_WhenReadingTheDefaultValue_ThenResolvesFromTheDIGraph() async {
+  func testEnvironmentValuesLocalizationController_WhenReadingTheDefaultValue_ThenUsesTheConfigOfTheSDK() async {
     // Given
     let bootConfig = MockEudiRQESUiConfig()
     stub(bootConfig) { mock in
       when(mock.theme.get).thenReturn(AppTheme())
+      when(mock.translations.get).thenReturn(
+        [Locale.current.identifier: [.genericErrorMessage: "CustomGenericError"]]
+      )
     }
     _ = EudiRQESUi(config: bootConfig)
 
@@ -121,7 +124,7 @@ final class TestLocalizationController: XCTestCase {
     let resolved = EnvironmentValues().localizationController
 
     // Then
-    XCTAssertTrue(resolved is LocalizationControllerImpl)
+    XCTAssertEqual(resolved.get(with: .genericErrorMessage), "CustomGenericError")
   }
 
   @MainActor
