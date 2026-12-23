@@ -259,9 +259,10 @@ When the callback opens your app, take the `code` query parameter from the link 
 `resume`, with the view controller that is on top. A signing has two such callbacks, one for the
 service authorization and one for the credential authorization.
 
-Any app or web page can open the callback link, and iOS can close your app while the user is in the
-browser. `resume` then has no signing session and throws `EudiRQESUiError`, so catch it and tell the
-user to start the signing again.
+Any app or web page can open the callback link. While a signing is open, a callback that the SDK does
+not wait for changes nothing. Without a signing session, for example because iOS has closed your app
+while the user was in the browser, `resume` throws `EudiRQESUiError`, so catch it and tell the user to
+start the signing again.
 
 ```swift
 import EudiRQESUi

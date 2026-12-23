@@ -89,7 +89,8 @@ final class TestEudiRQESUi: XCTestCase {
     self.eudiRQESUi = await .init(
       config: self.config,
       router: self.router,
-      state: .rssps
+      state: .rssps,
+      session: .init(isWaitingForCallback: true)
     )
 
     stub(router) { mock in
@@ -134,7 +135,7 @@ final class TestEudiRQESUi: XCTestCase {
     XCTAssertNil(code)
   }
 
-  func testResume_WhenTheSessionWasReset_ThenThrows() async {
+  func testResume_WhenNoAnswerIsExpected_ThenTheSessionStaysAsItIs() async throws {
     // Given
     let container = await UIViewController()
     self.eudiRQESUi = await .init(
@@ -142,6 +143,55 @@ final class TestEudiRQESUi: XCTestCase {
       router: router,
       state: .credentials,
       session: TestConstants.mockSession
+    )
+
+    // When
+    try await self.eudiRQESUi.resume(on: container, authorizationCode: "test")
+
+    // Then
+    verify(router, never()).clear()
+    let state = await eudiRQESUi.getState()
+    XCTAssertEqual(state, .credentials)
+    let session = await eudiRQESUi.getSessionData()
+    XCTAssertNil(session.code)
+    XCTAssertEqual(session.document, TestConstants.mockDocumentData)
+  }
+
+  func testResume_WhenTheAnswerArrivesTwice_ThenOnlyTheFirstOneCounts() async throws {
+    // Given
+    let container = await UIViewController()
+    let screen = await UIViewController()
+    self.eudiRQESUi = await .init(
+      config: config,
+      router: router,
+      state: .rssps,
+      session: .init(isWaitingForCallback: true)
+    )
+    stub(router) { mock in
+      when(mock.clear()).thenDoNothing()
+      when(mock.nextView(for: any())).thenReturn(screen)
+    }
+    try await self.eudiRQESUi.resume(on: container, authorizationCode: "first")
+
+    // When
+    try await self.eudiRQESUi.resume(on: container, authorizationCode: "second")
+
+    // Then
+    verify(router, times(1)).nextView(for: any())
+    let state = await eudiRQESUi.getState()
+    XCTAssertEqual(state, .credentials)
+    let code = await eudiRQESUi.getSessionData().code
+    XCTAssertEqual(code, "first")
+  }
+
+  func testResume_WhenTheSessionWasReset_ThenThrows() async {
+    // Given
+    let container = await UIViewController()
+    self.eudiRQESUi = await .init(
+      config: config,
+      router: router,
+      state: .credentials,
+      session: .init(document: TestConstants.mockDocumentData, isWaitingForCallback: true)
     )
     await eudiRQESUi.reset()
 
@@ -251,6 +301,53 @@ final class TestEudiRQESUi: XCTestCase {
     XCTAssertEqual(presenter.dismissCount, 1)
   }
 
+  @MainActor
+  func testReset_WhenCalledTwice_ThenClosesTheScreenOnce() async throws {
+
+    // Given
+    let presenter = RecordingViewController()
+    let screen = StubPresentedViewController(presenter: presenter)
+    stub(router) { mock in
+      when(mock.clear()).thenDoNothing()
+      when(mock.nextView(for: any())).thenReturn(screen)
+    }
+    try await eudiRQESUi.initiate(
+      on: UIViewController(),
+      fileUrl: TestConstants.mockDocumentData.uri
+    )
+
+    // When
+    await eudiRQESUi.reset()
+    await eudiRQESUi.reset()
+
+    // Then
+    XCTAssertEqual(presenter.dismissCount, 1)
+  }
+
+  /// UIKit ignores a dismissal while the screen is still opening.
+  @MainActor
+  func testReset_WhenTheScreenDidNotClose_ThenTheNextResetClosesIt() async throws {
+
+    // Given
+    let presenter = RecordingViewController(isDismissalIgnored: true)
+    let screen = StubPresentedViewController(presenter: presenter)
+    stub(router) { mock in
+      when(mock.clear()).thenDoNothing()
+      when(mock.nextView(for: any())).thenReturn(screen)
+    }
+    try await eudiRQESUi.initiate(
+      on: UIViewController(),
+      fileUrl: TestConstants.mockDocumentData.uri
+    )
+
+    // When
+    await eudiRQESUi.reset()
+    await eudiRQESUi.reset()
+
+    // Then
+    XCTAssertEqual(presenter.dismissCount, 2)
+  }
+
   func testReset_WhenThereIsASignedDocument_ThenDeletesIt() async throws {
 
     // Given
@@ -258,6 +355,26 @@ final class TestEudiRQESUi: XCTestCase {
 
     // When
     await eudiRQESUi.reset()
+
+    // Then
+    XCTAssertFalse(FileManager.default.fileExists(atPath: signedDocument.path(percentEncoded: false)))
+  }
+
+  func testInitiate_WhenAnEarlierSessionLeftASignedDocument_ThenDeletesIt() async throws {
+
+    // Given
+    let signedDocument = try makeSignedDocument()
+    let screen = await UIViewController()
+    stub(router) { mock in
+      when(mock.clear()).thenDoNothing()
+      when(mock.nextView(for: any())).thenReturn(screen)
+    }
+
+    // When
+    try await eudiRQESUi.initiate(
+      on: UIViewController(),
+      fileUrl: TestConstants.mockDocumentData.uri
+    )
 
     // Then
     XCTAssertFalse(FileManager.default.fileExists(atPath: signedDocument.path(percentEncoded: false)))
@@ -391,7 +508,8 @@ private extension TestEudiRQESUi {
     self.eudiRQESUi = await .init(
       config: config,
       router: router,
-      state: initialState
+      state: initialState,
+      session: .init(isWaitingForCallback: true)
     )
 
     stub(router) { mock in
@@ -419,22 +537,34 @@ private extension TestEudiRQESUi {
 
 private final class RecordingViewController: UIViewController {
 
+  private let isDismissalIgnored: Bool
   private(set) var dismissCount = 0
+  private(set) var isPresenting = true
+
+  init(isDismissalIgnored: Bool = false) {
+    self.isDismissalIgnored = isDismissalIgnored
+    super.init(nibName: nil, bundle: nil)
+  }
+
+  required init?(coder: NSCoder) {
+    fatalError("init(coder:) has not been implemented")
+  }
 
   override func dismiss(animated flag: Bool, completion: (() -> Void)? = nil) {
     dismissCount += 1
+    isPresenting = isDismissalIgnored
   }
 }
 
 private final class StubPresentedViewController: UIViewController {
 
-  private let presenter: UIViewController
+  private let presenter: RecordingViewController
 
   override var presentingViewController: UIViewController? {
-    presenter
+    presenter.isPresenting ? presenter : nil
   }
 
-  init(presenter: UIViewController) {
+  init(presenter: RecordingViewController) {
     self.presenter = presenter
     super.init(nibName: nil, bundle: nil)
   }

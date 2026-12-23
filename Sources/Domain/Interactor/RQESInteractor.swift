@@ -108,7 +108,7 @@ final actor RQESInteractorImpl: RQESInteractor {
   func openAuthrorizationURL() async throws -> URL {
     let session = await self.rqesUi.getSessionData()
     let authorizationUrl = try await rqesController.getServiceAuthorizationUrl()
-    try await self.rqesUi.requireSession(session.id)
+    try await self.rqesUi.waitForCallback(sessionId: session.id)
     return authorizationUrl
   }
   
@@ -128,7 +128,7 @@ final actor RQESInteractorImpl: RQESInteractor {
         credentialInfo: certificate,
         documents: unsignedDocuments
       )
-      try await self.rqesUi.requireSession(session.id)
+      try await self.rqesUi.waitForCallback(sessionId: session.id)
       return credentialAuthorizationUrl
       
     } else {

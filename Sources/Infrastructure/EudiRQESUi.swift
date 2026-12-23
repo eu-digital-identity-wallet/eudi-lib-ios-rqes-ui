@@ -24,7 +24,7 @@ public final actor EudiRQESUi {
   private static let _theme = OSAllocatedUnfairLock<ThemeManager?>(initialState: nil)
   
   @MainActor private let router: any RouterGraph
-  @MainActor private var viewController: UIViewController?
+  @MainActor private weak var viewController: UIViewController?
   
   private var state: State = .none
   private var session = SessionData()
@@ -73,19 +73,18 @@ public final actor EudiRQESUi {
     
     self.router.clear()
     
-    await resetCache()
-    await updateSelectionDocument(
+    let state = try await startSession(
       with: .init(
         documentName: fileUrl.lastPathComponent,
         uri: fileUrl
       )
     )
-    await setState(.initial(try Self.getConfig()))
     
-    try await launcSDK(on: container, animated: animated)
+    try launcSDK(on: container, state: state, animated: animated)
   }
   
-  /// Continues the signing after the browser has sent the user back to the host app.
+  /// Continues the signing after the browser has sent the user back to the host app. Nothing happens
+  /// if the SDK does not wait for the browser, for example because the redirect arrives twice.
   ///
   /// - Throws: ``EudiRQESUiError/invalidState(_:)`` if there is no signing session, for example
   ///   because it has ended or iOS has closed the host app in the meantime.
@@ -96,22 +95,20 @@ public final actor EudiRQESUi {
     animated: Bool = true
   ) async throws {
     
-    let nextState = try await calculateNextState()
+    guard let state = try await continueSession(with: authorizationCode) else {
+      return
+    }
     
     self.router.clear()
     
-    await setState(nextState)
-    await updateAuthorizationCode(with: authorizationCode)
-    
-    try await launcSDK(on: container, animated: animated)
+    try launcSDK(on: container, state: state, animated: animated)
   }
   
   /// Ends the signing session, for example when the user logs out of the host app.
   ///
   /// The SDK closes its screen, forgets the document and the authorization with the QTSP, and
-  /// deletes the signed document. A redirect that arrives later is refused, until
-  /// ``initiate(on:fileUrl:animated:)`` starts a new session. The SDK does the same by itself when
-  /// the user finishes or cancels the signing.
+  /// deletes the signed document. A redirect that arrives later is refused. The SDK does the same by
+  /// itself when the user finishes or cancels the signing.
   @MainActor
   public func reset(animated: Bool = true) async {
     await cancel(animated: animated)
@@ -153,19 +150,14 @@ extension EudiRQESUi {
   
   @MainActor
   func cancel(animated: Bool = true) async {
-    await setState(.none)
-    await resetCache()
+    await endSession()
     await pause(animated: animated)
   }
   
   /// Closes the screen of the SDK, together with a dialog or a share sheet that is open over it.
   @MainActor
   func pause(animated: Bool = true) async {
-    getViewController()?.presentingViewController?.dismiss(animated: animated)
-  }
-  
-  func updateSelectionDocument(with document: DocumentData? = nil) async {
-    session = session.copy(document: document)
+    viewController?.presentingViewController?.dismiss(animated: animated)
   }
   
   func updateQTSP(with qtsp: QTSPData? = nil) async {
@@ -245,12 +237,11 @@ extension EudiRQESUi {
     }
   }
   
-  /// Throws if this session has ended. A step calls it after it has waited for the QTSP, so that a
-  /// late answer cannot get into the next session.
-  func requireSession(_ id: UUID) throws {
-    guard session.id == id else {
-      throw EudiRQESUiError.invalidState(getState().id)
-    }
+  /// Lets ``resume(on:authorizationCode:animated:)`` continue this session once. A step calls it
+  /// before it opens the browser.
+  func waitForCallback(sessionId: UUID) throws {
+    try requireSession(sessionId)
+    session = session.copy(isWaitingForCallback: true)
   }
   
   func getRssps() throws -> [QTSPData] {
@@ -268,24 +259,14 @@ private extension EudiRQESUi {
   }
   
   @MainActor
-  func getViewController() -> UIViewController? {
-    return self.viewController
-  }
-  
-  @MainActor
-  func setViewController(_ viewController: UIViewController) {
-    self.viewController = viewController
-  }
-  
-  @MainActor
   func launcSDK(
     on container: UIViewController,
+    state: State,
     animated: Bool
-  ) async throws {
-    await setViewController(try self.router.nextView(for: getState()))
-    if let viewController = getViewController() {
-      container.present(viewController, animated: animated)
-    }
+  ) throws {
+    let viewController = try self.router.nextView(for: state)
+    self.viewController = viewController
+    container.present(viewController, animated: animated)
   }
   
   func calculateNextState() throws -> State {
@@ -303,11 +284,33 @@ private extension EudiRQESUi {
     }
   }
   
-  func setState(_ state: State) {
-    self.state = state
+  /// Starts a session in one step, so that nothing else can change it in between.
+  func startSession(with document: DocumentData) throws -> State {
+    resetCache()
+    session = session.copy(document: document)
+    state = .initial(try Self.getConfig())
+    return state
   }
   
-  func resetCache() async {
+  /// Continues the session with the answer of the browser in one step, so that it cannot end in
+  /// between. Any app can open the callback link, so an answer that nobody waits for is ignored:
+  /// the result is then `nil`.
+  func continueSession(with code: String) throws -> State? {
+    let nextState = try calculateNextState()
+    guard session.isWaitingForCallback else {
+      return nil
+    }
+    state = nextState
+    session = session.copy(code: code, isWaitingForCallback: false)
+    return state
+  }
+  
+  func endSession() {
+    state = .none
+    resetCache()
+  }
+  
+  func resetCache() {
     session = SessionData()
     rqesService = nil
     rqesServiceAuthorized = nil
@@ -315,8 +318,12 @@ private extension EudiRQESUi {
     FileManager.default.deleteSignedDocuments()
   }
   
-  func updateAuthorizationCode(with code: String) async {
-    session = session.copy(code: code)
+  /// Throws if this session has ended. A step calls it after it has waited for the QTSP, so that a
+  /// late answer cannot get into the next session.
+  func requireSession(_ id: UUID) throws {
+    guard session.id == id else {
+      throw EudiRQESUiError.invalidState(getState().id)
+    }
   }
 }
 

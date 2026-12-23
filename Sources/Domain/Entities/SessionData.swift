@@ -25,6 +25,8 @@ struct SessionData {
   let certificate: CredentialInfo?
   let code: String?
   let credentialCertificate: [CredentialInfo]?
+  /// Whether the browser is open and its answer has not arrived yet.
+  let isWaitingForCallback: Bool
 
   init(
     id: UUID = UUID(),
@@ -32,7 +34,8 @@ struct SessionData {
     qtsp: QTSPData? = nil,
     certificate: CredentialInfo? = nil,
     code: String? = nil,
-    credentialCertificate: [CredentialInfo]? = nil
+    credentialCertificate: [CredentialInfo]? = nil,
+    isWaitingForCallback: Bool = false
   ) {
     self.id = id
     self.document = document
@@ -40,5 +43,6 @@ struct SessionData {
     self.certificate = certificate
     self.code = code
     self.credentialCertificate = credentialCertificate
+    self.isWaitingForCallback = isWaitingForCallback
   }
 }
