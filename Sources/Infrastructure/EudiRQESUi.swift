@@ -81,6 +81,10 @@ public final actor EudiRQESUi {
     try await launcSDK(on: container, animated: animated)
   }
   
+  /// Continues the signing after the browser has sent the user back to the host app.
+  ///
+  /// - Throws: ``EudiRQESUiError/invalidState(_:)`` if there is no signing session, for example
+  ///   because it has ended or iOS has closed the host app in the meantime.
   @MainActor
   public func resume(
     on container: UIViewController,
@@ -88,12 +92,24 @@ public final actor EudiRQESUi {
     animated: Bool = true
   ) async throws {
     
+    let nextState = try await calculateNextState()
+    
     self.router.clear()
     
-    await setState(try calculateNextState())
+    await setState(nextState)
     await updateAuthorizationCode(with: authorizationCode)
     
     try await launcSDK(on: container, animated: animated)
+  }
+  
+  /// Ends the signing session, for example when the user logs out of the host app.
+  ///
+  /// The SDK closes its screen and forgets the document and the authorization with the QTSP. A
+  /// redirect that arrives later is refused, until ``initiate(on:fileUrl:animated:)`` starts a new
+  /// session. The SDK does the same by itself when the user finishes or cancels the signing.
+  @MainActor
+  public func reset(animated: Bool = true) async {
+    await cancel(animated: animated)
   }
 }
 
@@ -137,9 +153,10 @@ extension EudiRQESUi {
     await pause(animated: animated)
   }
   
+  /// Closes the screen of the SDK, together with a dialog or a share sheet that is open over it.
   @MainActor
   func pause(animated: Bool = true) async {
-    getViewController()?.dismiss(animated: animated)
+    getViewController()?.presentingViewController?.dismiss(animated: animated)
   }
   
   func updateSelectionDocument(with document: DocumentData? = nil) async {
@@ -234,7 +251,7 @@ private extension EudiRQESUi {
   func calculateNextState() throws -> State {
     switch getState() {
     case .none:
-      return .initial(try Self.getConfig())
+      throw EudiRQESUiError.invalidState(getState().id)
     case .initial, .rssps:
       return .credentials
     case .credentials:

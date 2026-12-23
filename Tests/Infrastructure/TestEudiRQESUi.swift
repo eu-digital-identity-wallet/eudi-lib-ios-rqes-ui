@@ -114,12 +114,44 @@ final class TestEudiRQESUi: XCTestCase {
 
   }
 
-  func testCalculateNextState_WhenStartingFromNone_ThenReturnsInitial() async throws {
-    // Then
-    try await runResumeTransition(
-      startingFrom: .none,
-      expectedNext: .initial(self.config)
+  func testResume_WhenThereIsNoSession_ThenThrowsAndShowsNothing() async {
+    // Given
+    let container = await UIViewController()
+
+    // When
+    do {
+      try await self.eudiRQESUi.resume(on: container, authorizationCode: "test")
+      XCTFail("Error should be thrown here")
+    } catch {
+      // Then
+      XCTAssertEqual(
+        error.localizedDescription,
+        EudiRQESUiError.invalidState(EudiRQESUi.State.none.id).localizedDescription
+      )
+    }
+    verify(router, never()).clear()
+    let code = await eudiRQESUi.getSessionData().code
+    XCTAssertNil(code)
+  }
+
+  func testResume_WhenTheSessionWasReset_ThenThrows() async {
+    // Given
+    let container = await UIViewController()
+    self.eudiRQESUi = await .init(
+      config: config,
+      router: router,
+      state: .credentials,
+      session: TestConstants.mockSession
     )
+    await eudiRQESUi.reset()
+
+    // When
+    let result: Void? = try? await self.eudiRQESUi.resume(on: container, authorizationCode: "test")
+
+    // Then
+    XCTAssertNil(result)
+    let state = await eudiRQESUi.getState()
+    XCTAssertEqual(state, .none)
   }
 
   func testCalculateNextState_WhenStartingFromInitial_ThenReturnsCredentials() async throws {
@@ -195,6 +227,58 @@ final class TestEudiRQESUi: XCTestCase {
 
     let authService = await eudiRQESUi.getRQESServiceAuthorized()
     XCTAssertNil(authService)
+  }
+
+  @MainActor
+  func testReset_WhenTheScreenIsOpen_ThenItsPresenterClosesIt() async throws {
+
+    // Given
+    let presenter = RecordingViewController()
+    let screen = StubPresentedViewController(presenter: presenter)
+    stub(router) { mock in
+      when(mock.clear()).thenDoNothing()
+      when(mock.nextView(for: any())).thenReturn(screen)
+    }
+    try await eudiRQESUi.initiate(
+      on: UIViewController(),
+      fileUrl: TestConstants.mockDocumentData.uri
+    )
+
+    // When
+    await eudiRQESUi.reset()
+
+    // Then
+    XCTAssertEqual(presenter.dismissCount, 1)
+  }
+
+  func testReset_WhenTheCredentialIsAuthorized_ThenForgetsTheSessionAndTheAuthorizations() async {
+
+    // Given
+    let authorizedService = await TestConstants.getMockAuthorizedService()
+    self.eudiRQESUi = await .init(
+      config: config,
+      router: router,
+      state: .sign,
+      session: TestConstants.mockSession,
+      rqesServiceAuthorized: authorizedService
+    )
+    await eudiRQESUi.setRQESServiceCredentialAuthorized(StubRQESServiceCredentialAuthorized())
+
+    // When
+    await eudiRQESUi.reset()
+
+    // Then
+    let state = await eudiRQESUi.getState()
+    XCTAssertEqual(state, .none)
+
+    let session = await eudiRQESUi.getSessionData()
+    XCTAssertNil(session.document)
+
+    let service = await eudiRQESUi.getRQESServiceAuthorized()
+    XCTAssertNil(service)
+
+    let credential = await eudiRQESUi.getRQESServiceCredentialAuthorized()
+    XCTAssertNil(credential)
   }
 
   func testRequireConfig_WhenInitialized_ThenReturnsConfig() {
@@ -294,5 +378,32 @@ private extension TestEudiRQESUi {
 
     let state = await eudiRQESUi.getState()
     XCTAssertEqual(state, expectedNext)
+  }
+}
+
+private final class RecordingViewController: UIViewController {
+
+  private(set) var dismissCount = 0
+
+  override func dismiss(animated flag: Bool, completion: (() -> Void)? = nil) {
+    dismissCount += 1
+  }
+}
+
+private final class StubPresentedViewController: UIViewController {
+
+  private let presenter: UIViewController
+
+  override var presentingViewController: UIViewController? {
+    presenter
+  }
+
+  init(presenter: UIViewController) {
+    self.presenter = presenter
+    super.init(nibName: nil, bundle: nil)
+  }
+
+  required init?(coder: NSCoder) {
+    fatalError("init(coder:) has not been implemented")
   }
 }
