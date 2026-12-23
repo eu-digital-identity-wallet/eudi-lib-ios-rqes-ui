@@ -99,13 +99,20 @@ final class SignedDocumentViewModel<Router: RouterGraph>: ViewModel<Router, Sign
       }
     } catch {
       setErrorState(.genericServiceErrorMessage) {
-        Task { await self.initiate() }
+        self.retry()
       }
     }
   }
   
   func viewDocument() {
     router.navigateTo(.viewDocument(true))
+  }
+  
+  private func retry() {
+    setState {
+      $0.copy(isLoading: true).copy(error: nil)
+    }
+    Task { await self.initiate() }
   }
   
   private func setErrorState(

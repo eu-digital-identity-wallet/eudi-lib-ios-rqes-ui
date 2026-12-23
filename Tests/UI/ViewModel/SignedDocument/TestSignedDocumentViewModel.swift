@@ -211,7 +211,7 @@ final class TestSignedDocumentViewModel: XCTestCase {
 
     let (exp, capturedStates) = beginObservation(
       { self.viewModel.viewState },
-      targetCount: 2,
+      targetCount: 3,
       includeInitial: false
     )
 
@@ -237,6 +237,7 @@ final class TestSignedDocumentViewModel: XCTestCase {
 
     XCTAssertNotNil(firstState.error)
     XCTAssertEqual(firstState.error?.title, .genericErrorMessage)
+    XCTAssertTrue(states.contains { $0.isLoading && $0.error == nil })
 
     XCTAssertNil(lastState.error)
     XCTAssertFalse(lastState.isLoading)

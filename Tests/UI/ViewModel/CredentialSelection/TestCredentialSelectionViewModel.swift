@@ -238,12 +238,13 @@ final class TestCredentialSelectionViewModel: XCTestCase {
 
     let (exp, capturedStates) = beginObservation(
       { self.viewModel.viewState },
-      targetCount: 2,
+      targetCount: 3,
       includeInitial: false
     )
 
     // When
     await viewModel.initiate()
+    await waitUntil { capturedStates().count == 1 }
 
     // Then
     guard let retryAction = viewModel.viewState.error?.action else {
@@ -261,6 +262,7 @@ final class TestCredentialSelectionViewModel: XCTestCase {
     }
 
     XCTAssertNotNil(firstState.error)
+    XCTAssertTrue(states.contains { $0.isLoading && $0.error == nil })
 
     XCTAssertNil(lastState.error)
     XCTAssertFalse(lastState.isLoading)

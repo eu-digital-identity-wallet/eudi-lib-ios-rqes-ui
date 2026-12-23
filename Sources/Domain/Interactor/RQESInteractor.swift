@@ -67,10 +67,16 @@ final actor RQESInteractorImpl: RQESInteractor {
     )
   }
   
+  /// Signs the document. The authorization is kept for the session, because the QTSP accepts the
+  /// authorization code only once: when the signing fails, the user can try again with it.
   func signDocument() async throws -> Document? {
     let authorizationCode = await self.getSession()?.code
     if let authorizationCode {
-      let signedDocuments = try await rqesController.signDocuments(authorizationCode)
+      if await self.rqesUi.getRQESServiceCredentialAuthorized() == nil {
+        let authorized = try await rqesController.authorizeCredential(authorizationCode)
+        await self.rqesUi.setRQESServiceCredentialAuthorized(authorized)
+      }
+      let signedDocuments = try await rqesController.signDocuments()
       return signedDocuments.first
     } else {
       throw EudiRQESUiError.unableToSignHashDocument
@@ -127,6 +133,9 @@ final actor RQESInteractorImpl: RQESInteractor {
     }
   }
   
+  /// Fetches the certificates of the user. The authorization is kept for the session, because the
+  /// QTSP accepts the authorization code only once: when the certificates cannot be fetched, the
+  /// user can try again with it.
   func fetchCredentials() async throws -> Result<[CredentialInfo], any Error> {
     
     if let credentials = await self.rqesUi.getCredentialInfo() {
@@ -135,8 +144,10 @@ final actor RQESInteractorImpl: RQESInteractor {
     
     if let authorizationCode = await self.getSession()?.code {
       do {
-        let rQESServiceAuthorized = try await rqesController.authorizeService(authorizationCode)
-        await self.rqesUi.setRQESServiceAuthorized(rQESServiceAuthorized)
+        if await self.rqesUi.getRQESServiceAuthorized() == nil {
+          let rQESServiceAuthorized = try await rqesController.authorizeService(authorizationCode)
+          await self.rqesUi.setRQESServiceAuthorized(rQESServiceAuthorized)
+        }
         let credentials = try await rqesController.getCredentialsList()
         await self.rqesUi.updateCredentialInfo(with: credentials)
         return .success(credentials)

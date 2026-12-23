@@ -74,6 +74,13 @@ final class CredentialSelectionViewModel<Router: RouterGraph>: ViewModel<Router,
     openAuthorization()
   }
   
+  private func retry() {
+    setState {
+      $0.copy(isLoading: true).copy(error: nil)
+    }
+    Task { await self.initiate() }
+  }
+  
   private func openAuthorization() {
     Task {
       do {
@@ -126,7 +133,7 @@ final class CredentialSelectionViewModel<Router: RouterGraph>: ViewModel<Router,
           title: .genericErrorMessage,
           description: desc,
           cancelAction: cancelAction,
-          action: { Task { await self.initiate() } }
+          action: retry
         )
       )
     }

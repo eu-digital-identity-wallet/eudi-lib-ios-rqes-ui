@@ -204,6 +204,72 @@ final class TestRQESInteractor: XCTestCase {
     }
   }
   
+  func testFetchCredentials_WhenTheListFailedAfterTheAuthorization_ThenRetryDoesNotAuthorizeAgain() async throws {
+    // Given
+    let mockAuthService = await TestConstants.getMockAuthorizedService()
+    let expectedCredentialInfo = try await TestConstants.getCredentialInfo()
+
+    stub(rqesController) { mock in
+      when(mock.authorizeService(any())).thenReturn(mockAuthService)
+      when(mock.getCredentialsList())
+        .thenThrow(EudiRQESUiError.unableToFetchCredentials)
+        .thenReturn([expectedCredentialInfo])
+    }
+
+    eudiRQESUi = await .init(
+      config: config,
+      router: MockRouterGraph(),
+      session: .init(code: "12345")
+    )
+
+    interactor = RQESInteractorImpl(
+      rqesUi: eudiRQESUi,
+      rqesController: rqesController
+    )
+
+    // When
+    let firstResult = try await interactor.fetchCredentials()
+    let secondResult = try await interactor.fetchCredentials()
+
+    // Then
+    XCTAssertThrowsError(try firstResult.get())
+    XCTAssertEqual(try secondResult.get().count, 1)
+    verify(rqesController, times(1)).authorizeService(any())
+    verify(rqesController, times(2)).getCredentialsList()
+  }
+
+  func testFetchCredentials_WhenTheAuthorizationFailed_ThenRetryAuthorizesAgain() async throws {
+    // Given
+    let mockAuthService = await TestConstants.getMockAuthorizedService()
+
+    stub(rqesController) { mock in
+      when(mock.authorizeService(any()))
+        .thenThrow(EudiRQESUiError.unableToFetchCredentials)
+        .thenReturn(mockAuthService)
+      when(mock.getCredentialsList()).thenReturn([])
+    }
+
+    eudiRQESUi = await .init(
+      config: config,
+      router: MockRouterGraph(),
+      session: .init(code: "12345")
+    )
+
+    interactor = RQESInteractorImpl(
+      rqesUi: eudiRQESUi,
+      rqesController: rqesController
+    )
+
+    // When
+    let firstResult = try await interactor.fetchCredentials()
+    let secondResult = try await interactor.fetchCredentials()
+
+    // Then
+    XCTAssertThrowsError(try firstResult.get())
+    XCTAssertNoThrow(try secondResult.get())
+    verify(rqesController, times(2)).authorizeService(any())
+  }
+
   func testFetchCredentials_WhenCodeIsNotCached_ThenReturnError() async {
     // When
     do {
@@ -377,19 +443,13 @@ final class TestRQESInteractor: XCTestCase {
   func testSignDocument_WhenSessionIsValidAndAuthCodeExists_ThenReturnSignedDocument() async throws {
     // Given
     let expectedAuthCode = "12345"
-    let mockAuthService = await TestConstants.getMockAuthorizedService()
     let expectedUrl = try XCTUnwrap(URL(string: "rqes://file_path/file.pdf"))
     let expectedSignedDocument: Document = .init(id: "id", fileURL: expectedUrl)
     
     
     stub(rqesController) { mock in
-      when(mock.authorizeService(any())).thenReturn(
-        mockAuthService
-      )
-    }
-    
-    stub(rqesController) { mock in
-      when(mock.signDocuments(any())).thenReturn(
+      when(mock.authorizeCredential(any())).thenReturn(StubRQESServiceCredentialAuthorized())
+      when(mock.signDocuments()).thenReturn(
         [
           .init(id: "id", fileURL: expectedUrl),
           .init(id: "id2", fileURL: expectedUrl)
@@ -415,6 +475,39 @@ final class TestRQESInteractor: XCTestCase {
     XCTAssertEqual(result?.id, expectedSignedDocument.id)
   }
   
+  func testSignDocument_WhenTheSigningFailedAfterTheAuthorization_ThenRetryDoesNotAuthorizeAgain() async throws {
+    // Given
+    let fileURL = try XCTUnwrap(URL(string: "rqes://file_path/file.pdf"))
+
+    stub(rqesController) { mock in
+      when(mock.authorizeCredential(any())).thenReturn(StubRQESServiceCredentialAuthorized())
+      when(mock.signDocuments())
+        .thenThrow(EudiRQESUiError.unableToSignHashDocument)
+        .thenReturn([.init(id: "id", fileURL: fileURL)])
+    }
+
+    eudiRQESUi = await .init(
+      config: config,
+      router: MockRouterGraph(),
+      session: .init(code: "12345")
+    )
+
+    interactor = RQESInteractorImpl(
+      rqesUi: eudiRQESUi,
+      rqesController: rqesController
+    )
+
+    // When
+    let firstResult = try? await interactor.signDocument()
+    let secondResult = try await interactor.signDocument()
+
+    // Then
+    XCTAssertNil(firstResult)
+    XCTAssertEqual(secondResult?.id, "id")
+    verify(rqesController, times(1)).authorizeCredential(any())
+    verify(rqesController, times(2)).signDocuments()
+  }
+  
   func testSignDocument_WhenSessionIsValidButAuthCodeDoesNotExists_ThenThrowError() async {
     // When
     do {
@@ -429,17 +522,11 @@ final class TestRQESInteractor: XCTestCase {
   func testSignDocument_WhenSessionIsValidAndAuthCodeExistsButServiceThrowsError_ThenThrowError() async throws {
     // Given
     let expectedAuthCode = "12345"
-    let mockAuthService = await TestConstants.getMockAuthorizedService()
     
     
     stub(rqesController) { mock in
-      when(mock.authorizeService(any())).thenReturn(
-        mockAuthService
-      )
-    }
-    
-    stub(rqesController) { mock in
-      when(mock.signDocuments(any())).thenThrow(EudiRQESUiError.unableToSignHashDocument)
+      when(mock.authorizeCredential(any())).thenReturn(StubRQESServiceCredentialAuthorized())
+      when(mock.signDocuments()).thenThrow(EudiRQESUiError.unableToSignHashDocument)
     }
     
     eudiRQESUi = await .init(

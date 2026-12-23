@@ -29,6 +29,7 @@ public final actor EudiRQESUi {
   private var session = SessionData()
   private var rqesService: RQESService?
   private var rqesServiceAuthorized: RQESServiceAuthorized?
+  private var rqesServiceCredentialAuthorized: (any RQESServiceCredentialAuthorizedProtocol & Sendable)?
   
   @MainActor
   @discardableResult
@@ -185,6 +186,16 @@ extension EudiRQESUi {
     self.rqesServiceAuthorized = service
   }
   
+  func getRQESServiceCredentialAuthorized() -> (any RQESServiceCredentialAuthorizedProtocol & Sendable)? {
+    self.rqesServiceCredentialAuthorized
+  }
+  
+  func setRQESServiceCredentialAuthorized(
+    _ service: (any RQESServiceCredentialAuthorizedProtocol & Sendable)?
+  ) {
+    self.rqesServiceCredentialAuthorized = service
+  }
+  
   func getRssps() throws -> [QTSPData] {
     return try Self.getConfig().rssps
   }
@@ -243,6 +254,7 @@ private extension EudiRQESUi {
     session = SessionData()
     setRQESService(nil)
     setRQESServiceAuthorized(nil)
+    setRQESServiceCredentialAuthorized(nil)
   }
   
   func updateAuthorizationCode(with code: String) async {

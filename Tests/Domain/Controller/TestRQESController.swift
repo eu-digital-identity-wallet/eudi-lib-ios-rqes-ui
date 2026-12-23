@@ -69,11 +69,27 @@ final class TestRQESController: XCTestCase {
     }
   }
 
-  func testSignDocuments_WhenNoAuthorizedService_ThenThrowsNoRQESServiceProvided() async {
+  func testSignDocuments_WhenTheCredentialIsNotAuthorized_ThenThrowsNoRQESServiceProvided() async {
     // Then
     await assertThrowsNoService {
-      _ = try await self.controller.signDocuments("authCode")
+      _ = try await self.controller.signDocuments()
     }
+  }
+
+  func testSignDocuments_WhenTheCredentialIsAuthorized_ThenReturnsTheSignedDocuments() async throws {
+    // Given
+    let fileURL = try XCTUnwrap(URL(string: "file://internal/test.pdf"))
+    await eudiRQESUi.setRQESServiceCredentialAuthorized(
+      StubRQESServiceCredentialAuthorized(
+        signedDocuments: [Document(id: "id", fileURL: fileURL)]
+      )
+    )
+
+    // When
+    let result = try await controller.signDocuments()
+
+    // Then
+    XCTAssertEqual(result.map(\.id), ["id"])
   }
 
   func testGetCredentialsList_WhenNoAuthorizedService_ThenThrowsNoRQESServiceProvided() async {

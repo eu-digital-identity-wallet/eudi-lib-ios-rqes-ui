@@ -640,9 +640,9 @@ class MockRQESController: RQESController, Cuckoo.ProtocolMock, @unchecked Sendab
         )
     }
 
-    func authorizeCredential(_ p0: String) async throws -> RQESServiceCredentialAuthorized {
+    func authorizeCredential(_ p0: String) async throws -> any RQESServiceCredentialAuthorizedProtocol & Sendable {
         return try await cuckoo_manager.callThrows(
-            "authorizeCredential(_ p0: String) async throws -> RQESServiceCredentialAuthorized",
+            "authorizeCredential(_ p0: String) async throws -> any RQESServiceCredentialAuthorizedProtocol & Sendable",
             parameters: (p0),
             escapingParameters: (p0),
             errorType: Swift.Error.self,
@@ -651,14 +651,14 @@ class MockRQESController: RQESController, Cuckoo.ProtocolMock, @unchecked Sendab
         )
     }
 
-    func signDocuments(_ p0: String) async throws -> [Document] {
+    func signDocuments() async throws -> [Document] {
         return try await cuckoo_manager.callThrows(
-            "signDocuments(_ p0: String) async throws -> [Document]",
-            parameters: (p0),
-            escapingParameters: (p0),
+            "signDocuments() async throws -> [Document]",
+            parameters: (),
+            escapingParameters: (),
             errorType: Swift.Error.self,
             superclassCall: Cuckoo.MockManager.crashOnProtocolSuperclassCall(),
-            defaultCall: await __defaultImplStub!.signDocuments(p0)
+            defaultCall: await __defaultImplStub!.signDocuments()
         )
     }
 
@@ -707,18 +707,18 @@ class MockRQESController: RQESController, Cuckoo.ProtocolMock, @unchecked Sendab
             ))
         }
         
-        func authorizeCredential<M1: Cuckoo.Matchable>(_ p0: M1) -> Cuckoo.ProtocolStubThrowingFunction<(String), RQESServiceCredentialAuthorized,Swift.Error> where M1.MatchedType == String {
+        func authorizeCredential<M1: Cuckoo.Matchable>(_ p0: M1) -> Cuckoo.ProtocolStubThrowingFunction<(String), any RQESServiceCredentialAuthorizedProtocol & Sendable,Swift.Error> where M1.MatchedType == String {
             let matchers: [Cuckoo.ParameterMatcher<(String)>] = [wrap(matchable: p0) { $0 }]
             return .init(stub: cuckoo_manager.createStub(for: MockRQESController.self,
-                method: "authorizeCredential(_ p0: String) async throws -> RQESServiceCredentialAuthorized",
+                method: "authorizeCredential(_ p0: String) async throws -> any RQESServiceCredentialAuthorizedProtocol & Sendable",
                 parameterMatchers: matchers
             ))
         }
         
-        func signDocuments<M1: Cuckoo.Matchable>(_ p0: M1) -> Cuckoo.ProtocolStubThrowingFunction<(String), [Document],Swift.Error> where M1.MatchedType == String {
-            let matchers: [Cuckoo.ParameterMatcher<(String)>] = [wrap(matchable: p0) { $0 }]
+        func signDocuments() -> Cuckoo.ProtocolStubThrowingFunction<(), [Document],Swift.Error> {
+            let matchers: [Cuckoo.ParameterMatcher<Void>] = []
             return .init(stub: cuckoo_manager.createStub(for: MockRQESController.self,
-                method: "signDocuments(_ p0: String) async throws -> [Document]",
+                method: "signDocuments() async throws -> [Document]",
                 parameterMatchers: matchers
             ))
         }
@@ -777,10 +777,10 @@ class MockRQESController: RQESController, Cuckoo.ProtocolMock, @unchecked Sendab
         
         
         @discardableResult
-        func authorizeCredential<M1: Cuckoo.Matchable>(_ p0: M1) -> Cuckoo.__DoNotUse<(String), RQESServiceCredentialAuthorized> where M1.MatchedType == String {
+        func authorizeCredential<M1: Cuckoo.Matchable>(_ p0: M1) -> Cuckoo.__DoNotUse<(String), any RQESServiceCredentialAuthorizedProtocol & Sendable> where M1.MatchedType == String {
             let matchers: [Cuckoo.ParameterMatcher<(String)>] = [wrap(matchable: p0) { $0 }]
             return cuckoo_manager.verify(
-                "authorizeCredential(_ p0: String) async throws -> RQESServiceCredentialAuthorized",
+                "authorizeCredential(_ p0: String) async throws -> any RQESServiceCredentialAuthorizedProtocol & Sendable",
                 callMatcher: callMatcher,
                 parameterMatchers: matchers,
                 sourceLocation: sourceLocation
@@ -789,10 +789,10 @@ class MockRQESController: RQESController, Cuckoo.ProtocolMock, @unchecked Sendab
         
         
         @discardableResult
-        func signDocuments<M1: Cuckoo.Matchable>(_ p0: M1) -> Cuckoo.__DoNotUse<(String), [Document]> where M1.MatchedType == String {
-            let matchers: [Cuckoo.ParameterMatcher<(String)>] = [wrap(matchable: p0) { $0 }]
+        func signDocuments() -> Cuckoo.__DoNotUse<(), [Document]> {
+            let matchers: [Cuckoo.ParameterMatcher<Void>] = []
             return cuckoo_manager.verify(
-                "signDocuments(_ p0: String) async throws -> [Document]",
+                "signDocuments() async throws -> [Document]",
                 callMatcher: callMatcher,
                 parameterMatchers: matchers,
                 sourceLocation: sourceLocation
@@ -837,11 +837,11 @@ class RQESControllerStub:RQESController, @unchecked Sendable {
         return DefaultValueRegistry.defaultValue(for: (RQESServiceAuthorized).self)
     }
     
-    func authorizeCredential(_ p0: String) async throws -> RQESServiceCredentialAuthorized {
-        return DefaultValueRegistry.defaultValue(for: (RQESServiceCredentialAuthorized).self)
+    func authorizeCredential(_ p0: String) async throws -> any RQESServiceCredentialAuthorizedProtocol & Sendable {
+        return DefaultValueRegistry.defaultValue(for: (any RQESServiceCredentialAuthorizedProtocol & Sendable).self)
     }
     
-    func signDocuments(_ p0: String) async throws -> [Document] {
+    func signDocuments() async throws -> [Document] {
         return DefaultValueRegistry.defaultValue(for: ([Document]).self)
     }
     

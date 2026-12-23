@@ -19,8 +19,10 @@ import Foundation
 protocol RQESController: Sendable {
   func getServiceAuthorizationUrl() async throws -> URL
   func authorizeService(_ authorizationCode: String) async throws -> RQESServiceAuthorized
-  func authorizeCredential(_ authorizationCode: String) async throws -> RQESServiceCredentialAuthorized
-  func signDocuments(_ authorizationCode: String) async throws -> [Document]
+  func authorizeCredential(
+    _ authorizationCode: String
+  ) async throws -> any RQESServiceCredentialAuthorizedProtocol & Sendable
+  func signDocuments() async throws -> [Document]
   func getCredentialsList() async throws -> [CredentialInfo]
   func getCredentialAuthorizationUrl(credentialInfo: CredentialInfo, documents: [Document]) async throws -> URL
 }
@@ -47,16 +49,20 @@ final class RQESControllerImpl: RQESController {
     return try await rqesService.authorizeService(authorizationCode: authorizationCode)
   }
   
-  func authorizeCredential(_ authorizationCode: String) async throws -> RQESServiceCredentialAuthorized {
+  func authorizeCredential(
+    _ authorizationCode: String
+  ) async throws -> any RQESServiceCredentialAuthorizedProtocol & Sendable {
     guard let rqesService = await self.rqesUi.getRQESServiceAuthorized() else {
       throw EudiRQESUiError.noRQESServiceProvided
     }
     return try await rqesService.authorizeCredential(authorizationCode: authorizationCode)
   }
   
-  func signDocuments(_ authorizationCode: String) async throws -> [Document] {
-    let authorized = try await authorizeCredential(authorizationCode)
-    return try await authorized.signDocuments()
+  func signDocuments() async throws -> [Document] {
+    guard let authorized = await self.rqesUi.getRQESServiceCredentialAuthorized() else {
+      throw EudiRQESUiError.noRQESServiceProvided
+    }
+    return try await authorized.signDocuments(signAlgorithmOID: nil)
   }
   
   func getCredentialsList() async throws -> [CredentialInfo] {
