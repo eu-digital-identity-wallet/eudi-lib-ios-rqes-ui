@@ -72,13 +72,13 @@ sequenceDiagram
     SDK-->>App: presents the signing UI
     SDK->>Browser: opens the service authorization URL
     Browser->>QTSP: user authenticates
-    QTSP-->>App: deep link with code (via browser redirect)
-    App->>SDK: resume(container, authorizationCode)
+    QTSP-->>App: deep link with code and state (via browser redirect)
+    App->>SDK: resume(container, authorizationCode, authorizationState)
     SDK-->>App: user selects the signing certificate
     SDK->>Browser: opens the credential authorization URL
     Browser->>QTSP: user approves the signature
-    QTSP-->>App: deep link with a new code
-    App->>SDK: resume(container, authorizationCode)
+    QTSP-->>App: deep link with a new code and state
+    App->>SDK: resume(container, authorizationCode, authorizationState)
     SDK->>QTSP: sign document
     QTSP-->>SDK: signed document
     SDK-->>App: Success screen
@@ -255,14 +255,14 @@ Alternatively, you can use [universal links](https://developer.apple.com/documen
 
 ### 4. Handling the callback
 
-When the callback opens your app, take the `code` query parameter from the link and pass it to
-`resume`, with the view controller that is on top. A signing has two such callbacks, one for the
-service authorization and one for the credential authorization.
+When the callback opens your app, take the `code` and `state` query parameters from the link and pass
+them to `resume`, with the view controller that is on top. A signing has two such callbacks, one for
+the service authorization and one for the credential authorization.
 
 Any app or web page can open the callback link. While a signing is open, a callback that the SDK does
-not wait for changes nothing. Without a signing session, for example because iOS has closed your app
-while the user was in the browser, `resume` throws `EudiRQESUiError`, so catch it and tell the user to
-start the signing again.
+not wait for, or whose `state` is not the one of the open authorization, changes nothing. Without a
+signing session, for example because iOS has closed your app while the user was in the browser,
+`resume` throws `EudiRQESUiError`, so catch it and tell the user to start the signing again.
 
 ```swift
 import EudiRQESUi
@@ -275,21 +275,20 @@ struct RootView: View {
   var body: some View {
     Text("Your app")
       .onOpenURL { url in
+        let queryItems = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems
         guard
           url.scheme == "rqes",
-          let code = URLComponents(url: url, resolvingAgainstBaseURL: false)?
-            .queryItems?
-            .first(where: { $0.name == "code" })?
-            .value
+          let code = queryItems?.first(where: { $0.name == "code" })?.value,
+          let state = queryItems?.first(where: { $0.name == "state" })?.value
         else {
           return
         }
-        Task { await resumeSigning(code: code) }
+        Task { await resumeSigning(code: code, state: state) }
       }
       .alert("Please start the signing again", isPresented: $isRestartNeeded) {}
   }
 
-  private func resumeSigning(code: String) async {
+  private func resumeSigning(code: String, state: String) async {
     while UIApplication.shared.topViewController() == nil {
       try? await Task.sleep(for: .milliseconds(100))
     }
@@ -299,7 +298,8 @@ struct RootView: View {
     do {
       try await EudiRQESUi.instance().resume(
         on: controller,
-        authorizationCode: code
+        authorizationCode: code,
+        authorizationState: state
       )
     } catch {
       isRestartNeeded = true

@@ -25,6 +25,8 @@ struct SessionData {
   let certificate: CredentialInfo?
   let code: String?
   let credentialCertificate: [CredentialInfo]?
+  /// The `state` of the authorization request that is open in the browser.
+  let authorizationState: String?
   /// Whether the browser is open and its answer has not arrived yet.
   let isWaitingForCallback: Bool
 
@@ -35,6 +37,7 @@ struct SessionData {
     certificate: CredentialInfo? = nil,
     code: String? = nil,
     credentialCertificate: [CredentialInfo]? = nil,
+    authorizationState: String? = nil,
     isWaitingForCallback: Bool = false
   ) {
     self.id = id
@@ -43,6 +46,7 @@ struct SessionData {
     self.certificate = certificate
     self.code = code
     self.credentialCertificate = credentialCertificate
+    self.authorizationState = authorizationState
     self.isWaitingForCallback = isWaitingForCallback
   }
 }

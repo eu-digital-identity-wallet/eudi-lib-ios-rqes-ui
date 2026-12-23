@@ -86,16 +86,24 @@ public final actor EudiRQESUi {
   /// Continues the signing after the browser has sent the user back to the host app. Nothing happens
   /// if the SDK does not wait for the browser, for example because the redirect arrives twice.
   ///
+  /// - Parameter authorizationState: The `state` of the redirect. When you pass it, the SDK also ignores
+  ///   a redirect that answers another authorization request, and goes on waiting for its own.
   /// - Throws: ``EudiRQESUiError/invalidState(_:)`` if there is no signing session, for example
   ///   because it has ended or iOS has closed the host app in the meantime.
   @MainActor
   public func resume(
     on container: UIViewController,
     authorizationCode: String,
+    authorizationState: String? = nil,
     animated: Bool = true
   ) async throws {
     
-    guard let state = try await continueSession(with: authorizationCode) else {
+    guard
+      let state = try await continueSession(
+        with: authorizationCode,
+        authorizationState: authorizationState
+      )
+    else {
       return
     }
     
@@ -237,11 +245,15 @@ extension EudiRQESUi {
     }
   }
   
-  /// Lets ``resume(on:authorizationCode:animated:)`` continue this session once. A step calls it
-  /// before it opens the browser.
-  func waitForCallback(sessionId: UUID) throws {
+  /// Lets ``resume(on:authorizationCode:authorizationState:animated:)`` continue this session once,
+  /// with the answer to this authorization request. A step calls it before it opens the browser.
+  func waitForCallback(of authorizationUrl: URL, sessionId: UUID) throws {
     try requireSession(sessionId)
-    session = session.copy(isWaitingForCallback: true)
+    let components = URLComponents(url: authorizationUrl, resolvingAgainstBaseURL: false)
+    session = session.copy(
+      authorizationState: components?.queryItems?.first { $0.name == "state" }?.value,
+      isWaitingForCallback: true
+    )
   }
   
   func getRssps() throws -> [QTSPData] {
@@ -294,10 +306,15 @@ private extension EudiRQESUi {
   
   /// Continues the session with the answer of the browser in one step, so that it cannot end in
   /// between. Any app can open the callback link, so an answer that nobody waits for is ignored:
-  /// the result is then `nil`.
-  func continueSession(with code: String) throws -> State? {
+  /// the result is then `nil`. Both authorizations of a session have the same `state`, so the code
+  /// tells whether the first answer arrives again while the second one is open.
+  func continueSession(with code: String, authorizationState: String?) throws -> State? {
     let nextState = try calculateNextState()
-    guard session.isWaitingForCallback else {
+    guard
+      session.isWaitingForCallback,
+      code != session.code,
+      authorizationState == nil || authorizationState == session.authorizationState
+    else {
       return nil
     }
     state = nextState

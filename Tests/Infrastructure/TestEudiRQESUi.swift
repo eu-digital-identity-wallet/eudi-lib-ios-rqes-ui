@@ -184,6 +184,112 @@ final class TestEudiRQESUi: XCTestCase {
     XCTAssertEqual(code, "first")
   }
 
+  func testResume_WhenTheAnswerBelongsToAnotherAuthorization_ThenGoesOnWaiting() async throws {
+    // Given
+    let container = await UIViewController()
+    self.eudiRQESUi = await .init(
+      config: config,
+      router: router,
+      state: .rssps,
+      session: .init(authorizationState: "own", isWaitingForCallback: true)
+    )
+
+    // When
+    try await self.eudiRQESUi.resume(
+      on: container,
+      authorizationCode: "test",
+      authorizationState: "other"
+    )
+
+    // Then
+    verify(router, never()).clear()
+    let state = await eudiRQESUi.getState()
+    XCTAssertEqual(state, .rssps)
+    let session = await eudiRQESUi.getSessionData()
+    XCTAssertNil(session.code)
+    XCTAssertTrue(session.isWaitingForCallback)
+  }
+
+  func testResume_WhenTheAnswerBelongsToTheOpenAuthorization_ThenContinues() async throws {
+    // Given
+    let container = await UIViewController()
+    let screen = await UIViewController()
+    self.eudiRQESUi = await .init(
+      config: config,
+      router: router,
+      state: .rssps,
+      session: .init(authorizationState: "own", isWaitingForCallback: true)
+    )
+    stub(router) { mock in
+      when(mock.clear()).thenDoNothing()
+      when(mock.nextView(for: any())).thenReturn(screen)
+    }
+
+    // When
+    try await self.eudiRQESUi.resume(
+      on: container,
+      authorizationCode: "test",
+      authorizationState: "own"
+    )
+
+    // Then
+    let state = await eudiRQESUi.getState()
+    XCTAssertEqual(state, .credentials)
+    let session = await eudiRQESUi.getSessionData()
+    XCTAssertEqual(session.code, "test")
+    XCTAssertFalse(session.isWaitingForCallback)
+  }
+
+  func testResume_WhenTheFirstAnswerArrivesAgainDuringTheSecondAuthorization_ThenGoesOnWaiting() async throws {
+    // Given
+    let container = await UIViewController()
+    self.eudiRQESUi = await .init(
+      config: config,
+      router: router,
+      state: .credentials,
+      session: .init(code: "first", authorizationState: "own", isWaitingForCallback: true)
+    )
+
+    // When
+    try await self.eudiRQESUi.resume(
+      on: container,
+      authorizationCode: "first",
+      authorizationState: "own"
+    )
+
+    // Then
+    verify(router, never()).clear()
+    let state = await eudiRQESUi.getState()
+    XCTAssertEqual(state, .credentials)
+    let isWaitingForCallback = await eudiRQESUi.getSessionData().isWaitingForCallback
+    XCTAssertTrue(isWaitingForCallback)
+  }
+
+  func testResume_WhenTheHostAppPassesNoState_ThenContinues() async throws {
+    // Given
+    let container = await UIViewController()
+    let screen = await UIViewController()
+    self.eudiRQESUi = await .init(
+      config: config,
+      router: router,
+      state: .rssps,
+      session: .init(authorizationState: "own", isWaitingForCallback: true)
+    )
+    stub(router) { mock in
+      when(mock.clear()).thenDoNothing()
+      when(mock.nextView(for: any())).thenReturn(screen)
+    }
+
+    // When
+    try await self.eudiRQESUi.resume(on: container, authorizationCode: "test")
+
+    // Then
+    let state = await eudiRQESUi.getState()
+    XCTAssertEqual(state, .credentials)
+    let code = await eudiRQESUi.getSessionData().code
+    XCTAssertEqual(code, "test")
+  }
+
   func testResume_WhenTheSessionWasReset_ThenThrows() async {
     // Given
     let container = await UIViewController()

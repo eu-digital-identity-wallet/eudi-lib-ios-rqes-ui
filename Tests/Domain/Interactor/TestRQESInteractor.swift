@@ -334,7 +334,7 @@ final class TestRQESInteractor: XCTestCase {
   
   func testOpenAuthrorizationURL_WhenAuthUrlReturnFromService_ThenVerifyUrl() async throws {
     // Given
-    let expectedUrl = try XCTUnwrap(URL(string: "rqes://url"))
+    let expectedUrl = try XCTUnwrap(URL(string: "https://qtsp.test/authorize?client_id=a&state=b"))
     
     stub(rqesController) { mock in
       when(mock.getServiceAuthorizationUrl()).thenReturn(
@@ -347,14 +347,15 @@ final class TestRQESInteractor: XCTestCase {
     
     // Then
     XCTAssertEqual(result, expectedUrl)
-    let isWaitingForCallback = await eudiRQESUi.getSessionData().isWaitingForCallback
-    XCTAssertTrue(isWaitingForCallback)
+    let session = await eudiRQESUi.getSessionData()
+    XCTAssertTrue(session.isWaitingForCallback)
+    XCTAssertEqual(session.authorizationState, "b")
   }
   
   func testOpenCredentialAuthrorizationURL_WhenSessionIsCachedAndValid_ThenReturnValidUrl() async throws {
     // Given
     let mockCredentialInfo = try await TestConstants.getCredentialInfo()
-    let expectedUrl = try XCTUnwrap(URL(string: "rqes://url"))
+    let expectedUrl = try XCTUnwrap(URL(string: "https://qtsp.test/authorize?client_id=a&state=b"))
     
     stub(rqesController) { mock in
       when(mock.getCredentialAuthorizationUrl(credentialInfo: any(), documents: any())).thenReturn(expectedUrl)
@@ -379,8 +380,9 @@ final class TestRQESInteractor: XCTestCase {
     
     // Then
     XCTAssertEqual(result, expectedUrl)
-    let isWaitingForCallback = await eudiRQESUi.getSessionData().isWaitingForCallback
-    XCTAssertTrue(isWaitingForCallback)
+    let session = await eudiRQESUi.getSessionData()
+    XCTAssertTrue(session.isWaitingForCallback)
+    XCTAssertEqual(session.authorizationState, "b")
   }
   
   func testOpenCredentialAuthrorizationURL_WhenSessionIsCachedButCertificateIsNil_ThenThrowError() async {
