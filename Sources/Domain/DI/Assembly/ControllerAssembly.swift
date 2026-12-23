@@ -32,7 +32,10 @@ final class ControllerAssembly: Assembly {
     .inObjectScope(ObjectScope.transient)
     
     container.register(RQESController.self) { r in
-      RQESControllerImpl(rqesUi: EudiRQESUi.requireInstance())
+      RQESControllerImpl(
+        rqesUi: EudiRQESUi.requireInstance(),
+        logController: r.force(LogController.self)
+      )
     }
     .inObjectScope(ObjectScope.transient)
   }

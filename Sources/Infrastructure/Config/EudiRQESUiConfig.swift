@@ -28,7 +28,8 @@ public protocol EudiRQESUiConfig: Sendable {
   // Set SDK Theme
   var theme: ThemeProtocol { get }
 
-  // Can print logs
+  // Prints the errors of the signing service to the console. They can contain the answer of the
+  // service, also a token, so keep it off in release builds.
   var printLogs: Bool { get }
 
   // Receives one signing transaction entry per signed document.
@@ -40,6 +41,10 @@ extension EudiRQESUiConfig {
   
   public var translations: [String: [LocalizableKey: String]] {
     [:]
+  }
+
+  public var printLogs: Bool {
+    false
   }
 
   public var transactionLogger: (any TransactionLogger)? {

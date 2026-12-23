@@ -30,52 +30,85 @@ protocol RQESController: Sendable {
 final class RQESControllerImpl: RQESController {
   
   private let rqesUi: EudiRQESUi
+  private let logController: LogController
   
-  init(rqesUi: EudiRQESUi) {
+  init(rqesUi: EudiRQESUi, logController: LogController) {
     self.rqesUi = rqesUi
+    self.logController = logController
   }
   
   func getServiceAuthorizationUrl() async throws -> URL {
-    guard let rqesService = await self.rqesUi.getRQESService() else {
-      throw EudiRQESUiError.noRQESServiceProvided
+    try await logErrors {
+      try await requireService().getServiceAuthorizationUrl()
     }
-    return try await rqesService.getServiceAuthorizationUrl()
   }
   
   func authorizeService(_ authorizationCode: String) async throws -> RQESServiceAuthorized {
-    guard let rqesService = await self.rqesUi.getRQESService() else {
-      throw EudiRQESUiError.noRQESServiceProvided
+    try await logErrors {
+      try await requireService().authorizeService(authorizationCode: authorizationCode)
     }
-    return try await rqesService.authorizeService(authorizationCode: authorizationCode)
   }
   
   func authorizeCredential(
     _ authorizationCode: String
   ) async throws -> any RQESServiceCredentialAuthorizedProtocol & Sendable {
-    guard let rqesService = await self.rqesUi.getRQESServiceAuthorized() else {
-      throw EudiRQESUiError.noRQESServiceProvided
+    try await logErrors {
+      try await requireAuthorizedService().authorizeCredential(authorizationCode: authorizationCode)
     }
-    return try await rqesService.authorizeCredential(authorizationCode: authorizationCode)
   }
   
   func signDocuments() async throws -> [Document] {
-    guard let authorized = await self.rqesUi.getRQESServiceCredentialAuthorized() else {
-      throw EudiRQESUiError.noRQESServiceProvided
+    try await logErrors {
+      try await requireAuthorizedCredential().signDocuments(signAlgorithmOID: nil)
     }
-    return try await authorized.signDocuments(signAlgorithmOID: nil)
   }
   
   func getCredentialsList() async throws -> [CredentialInfo] {
-    guard let rqesService = await self.rqesUi.getRQESServiceAuthorized() else {
-      throw EudiRQESUiError.noRQESServiceProvided
+    try await logErrors {
+      try await requireAuthorizedService().getCredentialsList()
     }
-    return try await rqesService.getCredentialsList()
   }
   
   func getCredentialAuthorizationUrl(credentialInfo: CredentialInfo, documents: [Document]) async throws -> URL {
-    guard let rqesService = await self.rqesUi.getRQESServiceAuthorized() else {
+    try await logErrors {
+      try await requireAuthorizedService().getCredentialAuthorizationUrl(
+        credentialInfo: credentialInfo,
+        documents: documents
+      )
+    }
+  }
+}
+
+private extension RQESControllerImpl {
+  
+  func requireService() async throws -> RQESService {
+    guard let service = await self.rqesUi.getRQESService() else {
       throw EudiRQESUiError.noRQESServiceProvided
     }
-    return try await rqesService.getCredentialAuthorizationUrl(credentialInfo: credentialInfo, documents: documents)
+    return service
+  }
+  
+  func requireAuthorizedService() async throws -> RQESServiceAuthorized {
+    guard let service = await self.rqesUi.getRQESServiceAuthorized() else {
+      throw EudiRQESUiError.noRQESServiceProvided
+    }
+    return service
+  }
+  
+  func requireAuthorizedCredential() async throws -> any RQESServiceCredentialAuthorizedProtocol & Sendable {
+    guard let credential = await self.rqesUi.getRQESServiceCredentialAuthorized() else {
+      throw EudiRQESUiError.noRQESServiceProvided
+    }
+    return credential
+  }
+  
+  /// Logs the error of a step, because the screens show only a general message for it.
+  func logErrors<T>(of step: () async throws -> T) async throws -> T {
+    do {
+      return try await step()
+    } catch {
+      logController.log(error)
+      throw error
+    }
   }
 }
