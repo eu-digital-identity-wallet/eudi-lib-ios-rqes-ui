@@ -22,7 +22,7 @@ public protocol EudiRQESUiConfig: Sendable {
   // Remote signing service provider list
   var rssps : [QTSPData] { get }
 
-  // Transactions per locale
+  // Translations per locale (for example "de_AT") or language ("de")
   var translations: [String: [LocalizableKey: String]] { get }
 
   // Set SDK Theme

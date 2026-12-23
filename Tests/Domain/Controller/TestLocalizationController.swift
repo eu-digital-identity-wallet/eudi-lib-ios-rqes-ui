@@ -68,6 +68,59 @@ final class TestLocalizationController: XCTestCase {
     XCTAssertEqual(result, customGenericErrorTranslation.toLocalizedStringKey)
   }
   
+  func testGet_WhenOnlyTheLanguageIsTranslated_ThenReturnsItsTranslation() {
+    // Given
+    stub(config) { mock in
+      when(mock.translations.get).thenReturn(
+        [
+          "en": [.genericErrorMessage: "Language"],
+          "de": [.genericErrorMessage: "OtherLanguage"]
+        ]
+      )
+    }
+
+    // When
+    let result = self.controller.get(with: .genericErrorMessage)
+
+    // Then
+    XCTAssertEqual(result, "Language")
+  }
+
+  func testGet_WhenTheRegionIsTranslatedToo_ThenTheRegionComesFirst() {
+    // Given
+    stub(config) { mock in
+      when(mock.translations.get).thenReturn(
+        [
+          "en": [.genericErrorMessage: "Language", .signedBy: "Language %@"],
+          "en_US": [.genericErrorMessage: "Region"]
+        ]
+      )
+    }
+
+    // When
+    let translated = self.controller.get(with: .genericErrorMessage)
+    let onlyInLanguage: String = self.controller.get(with: .signedBy, args: ["NISCY"])
+
+    // Then
+    XCTAssertEqual(translated, "Region")
+    XCTAssertEqual(onlyInLanguage, "Language NISCY")
+  }
+
+  func testGet_WhenOnlyAnotherLanguageIsTranslated_ThenReturnsTheDefault() {
+    // Given
+    stub(config) { mock in
+      when(mock.translations.get).thenReturn(
+        ["de": [.genericErrorMessage: "OtherLanguage"]]
+      )
+    }
+
+    // When
+    let result = self.controller.get(with: .genericErrorMessage)
+
+    // Then
+    XCTAssertEqual(result, LocalizableKey.genericErrorMessage.defaultTranslation(args: []))
+  }
+
   func testGet_WhenTranslationIsNotAvailableWithoutArgs_ThenReturnsDefaultStringTranslation() {
     // Given
     stub(config) { mock in
