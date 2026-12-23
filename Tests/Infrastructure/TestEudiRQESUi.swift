@@ -251,6 +251,30 @@ final class TestEudiRQESUi: XCTestCase {
     XCTAssertEqual(presenter.dismissCount, 1)
   }
 
+  func testReset_WhenThereIsASignedDocument_ThenDeletesIt() async throws {
+
+    // Given
+    let signedDocument = try makeSignedDocument()
+
+    // When
+    await eudiRQESUi.reset()
+
+    // Then
+    XCTAssertFalse(FileManager.default.fileExists(atPath: signedDocument.path(percentEncoded: false)))
+  }
+
+  func testInit_WhenAnEarlierSessionLeftASignedDocument_ThenDeletesIt() async throws {
+
+    // Given
+    let signedDocument = try makeSignedDocument()
+
+    // When
+    _ = await EudiRQESUi(config: config)
+
+    // Then
+    XCTAssertFalse(FileManager.default.fileExists(atPath: signedDocument.path(percentEncoded: false)))
+  }
+
   func testReset_WhenTheCredentialIsAuthorized_ThenForgetsTheSessionAndTheAuthorizations() async {
 
     // Given
@@ -378,6 +402,15 @@ private extension TestEudiRQESUi {
 
     let state = await eudiRQESUi.getState()
     XCTAssertEqual(state, expectedNext)
+  }
+}
+
+private extension TestEudiRQESUi {
+
+  func makeSignedDocument() throws -> URL {
+    let file = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).pdf")
+    try Data("signed".utf8).write(to: file)
+    return try FileManager.default.keepSignedDocument(at: file, documentName: "a.pdf")
   }
 }
 

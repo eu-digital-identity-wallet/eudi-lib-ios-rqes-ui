@@ -34,6 +34,7 @@ public final actor EudiRQESUi {
   @MainActor
   @discardableResult
   public init(config: any EudiRQESUiConfig) {
+    FileManager.default.deleteSignedDocuments()
     DIGraph.shared.load()
     self.router = RouterGraphImpl()
     Self._config.value = config
@@ -104,9 +105,10 @@ public final actor EudiRQESUi {
   
   /// Ends the signing session, for example when the user logs out of the host app.
   ///
-  /// The SDK closes its screen and forgets the document and the authorization with the QTSP. A
-  /// redirect that arrives later is refused, until ``initiate(on:fileUrl:animated:)`` starts a new
-  /// session. The SDK does the same by itself when the user finishes or cancels the signing.
+  /// The SDK closes its screen, forgets the document and the authorization with the QTSP, and
+  /// deletes the signed document. A redirect that arrives later is refused, until
+  /// ``initiate(on:fileUrl:animated:)`` starts a new session. The SDK does the same by itself when
+  /// the user finishes or cancels the signing.
   @MainActor
   public func reset(animated: Bool = true) async {
     await cancel(animated: animated)
@@ -272,6 +274,7 @@ private extension EudiRQESUi {
     setRQESService(nil)
     setRQESServiceAuthorized(nil)
     setRQESServiceCredentialAuthorized(nil)
+    FileManager.default.deleteSignedDocuments()
   }
   
   func updateAuthorizationCode(with code: String) async {

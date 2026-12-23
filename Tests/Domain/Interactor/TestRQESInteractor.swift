@@ -48,6 +48,7 @@ final class TestRQESInteractor: XCTestCase {
   }
   
   override func tearDown() {
+    FileManager.default.deleteSignedDocuments()
     self.eudiRQESUi = nil
     self.rqesController = nil
     self.config = nil
@@ -443,16 +444,15 @@ final class TestRQESInteractor: XCTestCase {
   func testSignDocument_WhenSessionIsValidAndAuthCodeExists_ThenReturnSignedDocument() async throws {
     // Given
     let expectedAuthCode = "12345"
-    let expectedUrl = try XCTUnwrap(URL(string: "rqes://file_path/file.pdf"))
-    let expectedSignedDocument: Document = .init(id: "id", fileURL: expectedUrl)
-    
+    let signedUrl = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).pdf")
+    try Data("signed".utf8).write(to: signedUrl)
     
     stub(rqesController) { mock in
       when(mock.authorizeCredential(any())).thenReturn(StubRQESServiceCredentialAuthorized())
       when(mock.signDocuments()).thenReturn(
         [
-          .init(id: "id", fileURL: expectedUrl),
-          .init(id: "id2", fileURL: expectedUrl)
+          .init(id: "id", fileURL: signedUrl),
+          .init(id: "id2", fileURL: signedUrl)
         ]
       )
     }
@@ -460,7 +460,7 @@ final class TestRQESInteractor: XCTestCase {
     eudiRQESUi = await .init(
       config: config,
       router: MockRouterGraph(),
-      session: .init(code: expectedAuthCode)
+      session: .init(document: TestConstants.mockDocumentData, code: expectedAuthCode)
     )
     
     interactor = RQESInteractorImpl(
@@ -472,24 +472,79 @@ final class TestRQESInteractor: XCTestCase {
     let result = try await interactor.signDocument()
     
     // Then
-    XCTAssertEqual(result?.id, expectedSignedDocument.id)
+    let fileURL = try XCTUnwrap(result?.fileURL)
+    XCTAssertEqual(result?.id, "id")
+    XCTAssertEqual(fileURL.lastPathComponent, "signed_test.pdf")
+    XCTAssertEqual(try Data(contentsOf: fileURL), Data("signed".utf8))
+    XCTAssertFalse(FileManager.default.fileExists(atPath: signedUrl.path(percentEncoded: false)))
+  }
+  
+  func testSignDocument_WhenTheServiceReturnsNoDocument_ThenReturnsNil() async throws {
+    // Given
+    stub(rqesController) { mock in
+      when(mock.authorizeCredential(any())).thenReturn(StubRQESServiceCredentialAuthorized())
+      when(mock.signDocuments()).thenReturn([])
+    }
+    
+    eudiRQESUi = await .init(
+      config: config,
+      router: MockRouterGraph(),
+      session: .init(document: TestConstants.mockDocumentData, code: "12345")
+    )
+    
+    interactor = RQESInteractorImpl(
+      rqesUi: eudiRQESUi,
+      rqesController: rqesController
+    )
+    
+    // When
+    let result = try await interactor.signDocument()
+    
+    // Then
+    XCTAssertNil(result)
+  }
+  
+  func testSignDocument_WhenTheSessionHasNoDocument_ThenThrowsErrorAndDoesNotSign() async {
+    // Given
+    eudiRQESUi = await .init(
+      config: config,
+      router: MockRouterGraph(),
+      session: .init(code: "12345")
+    )
+    
+    interactor = RQESInteractorImpl(
+      rqesUi: eudiRQESUi,
+      rqesController: rqesController
+    )
+    
+    // When
+    do {
+      let _ = try await interactor.signDocument()
+      XCTFail("Error should be thrown here")
+    } catch {
+      // Then
+      XCTAssertEqual(error.localizedDescription, EudiRQESUiError.noDocumentProvided.localizedDescription)
+    }
+    verify(rqesController, never()).authorizeCredential(any())
+    verify(rqesController, never()).signDocuments()
   }
   
   func testSignDocument_WhenTheSigningFailedAfterTheAuthorization_ThenRetryDoesNotAuthorizeAgain() async throws {
     // Given
-    let fileURL = try XCTUnwrap(URL(string: "rqes://file_path/file.pdf"))
+    let signedUrl = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).pdf")
+    try Data("signed".utf8).write(to: signedUrl)
 
     stub(rqesController) { mock in
       when(mock.authorizeCredential(any())).thenReturn(StubRQESServiceCredentialAuthorized())
       when(mock.signDocuments())
         .thenThrow(EudiRQESUiError.unableToSignHashDocument)
-        .thenReturn([.init(id: "id", fileURL: fileURL)])
+        .thenReturn([.init(id: "id", fileURL: signedUrl)])
     }
 
     eudiRQESUi = await .init(
       config: config,
       router: MockRouterGraph(),
-      session: .init(code: "12345")
+      session: .init(document: TestConstants.mockDocumentData, code: "12345")
     )
 
     interactor = RQESInteractorImpl(
@@ -532,7 +587,7 @@ final class TestRQESInteractor: XCTestCase {
     eudiRQESUi = await .init(
       config: config,
       router: MockRouterGraph(),
-      session: .init(code: expectedAuthCode)
+      session: .init(document: TestConstants.mockDocumentData, code: expectedAuthCode)
     )
     
     interactor = RQESInteractorImpl(

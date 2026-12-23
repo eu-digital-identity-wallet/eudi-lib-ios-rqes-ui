@@ -1046,6 +1046,14 @@ import RqesKit
 
 
 
+// MARK: - Mocks generated from file: '../Sources/Domain/Extension/FileManager+Extensions.swift'
+
+import Cuckoo
+import Foundation
+@testable import EudiRQESUi
+
+
+
 // MARK: - Mocks generated from file: '../Sources/Domain/Extension/Resolver+Extensions.swift'
 
 import Cuckoo

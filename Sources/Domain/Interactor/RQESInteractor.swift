@@ -70,17 +70,27 @@ final actor RQESInteractorImpl: RQESInteractor {
   /// Signs the document. The authorization is kept for the session, because the QTSP accepts the
   /// authorization code only once: when the signing fails, the user can try again with it.
   func signDocument() async throws -> Document? {
-    let authorizationCode = await self.getSession()?.code
-    if let authorizationCode {
-      if await self.rqesUi.getRQESServiceCredentialAuthorized() == nil {
-        let authorized = try await rqesController.authorizeCredential(authorizationCode)
-        await self.rqesUi.setRQESServiceCredentialAuthorized(authorized)
-      }
-      let signedDocuments = try await rqesController.signDocuments()
-      return signedDocuments.first
-    } else {
+    let session = await self.getSession()
+    guard let authorizationCode = session?.code else {
       throw EudiRQESUiError.unableToSignHashDocument
     }
+    guard let documentName = session?.document?.documentName else {
+      throw EudiRQESUiError.noDocumentProvided
+    }
+    if await self.rqesUi.getRQESServiceCredentialAuthorized() == nil {
+      let authorized = try await rqesController.authorizeCredential(authorizationCode)
+      await self.rqesUi.setRQESServiceCredentialAuthorized(authorized)
+    }
+    guard let signedDocument = try await rqesController.signDocuments().first else {
+      return nil
+    }
+    return Document(
+      id: signedDocument.id,
+      fileURL: try FileManager.default.keepSignedDocument(
+        at: signedDocument.fileURL,
+        documentName: documentName
+      )
+    )
   }
   
   func getSession() async -> SessionData? {
