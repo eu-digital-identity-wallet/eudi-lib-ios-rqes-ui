@@ -23,7 +23,6 @@ protocol RQESInteractor: Sendable {
   func getQTSps() async -> [QTSPData]
   func fetchCredentials() async throws -> Result<[CredentialInfo], any Error>
   func updateQTSP(_ qtsp: QTSPData?) async
-  func updateDocument(_ url: URL) async
   func createRQESService(_ qtsp: QTSPData) async throws
   func saveCertificate(_ certificate: CredentialInfo) async
   func openAuthrorizationURL() async throws -> URL
@@ -70,26 +69,24 @@ final actor RQESInteractorImpl: RQESInteractor {
   /// Signs the document. The authorization is kept for the session, because the QTSP accepts the
   /// authorization code only once: when the signing fails, the user can try again with it.
   func signDocument() async throws -> Document? {
-    let session = await self.getSession()
-    guard let authorizationCode = session?.code else {
+    let session = await self.rqesUi.getSessionData()
+    guard let authorizationCode = session.code else {
       throw EudiRQESUiError.unableToSignHashDocument
     }
-    guard let documentName = session?.document?.documentName else {
+    guard let documentName = session.document?.documentName else {
       throw EudiRQESUiError.noDocumentProvided
     }
     if await self.rqesUi.getRQESServiceCredentialAuthorized() == nil {
       let authorized = try await rqesController.authorizeCredential(authorizationCode)
-      await self.rqesUi.setRQESServiceCredentialAuthorized(authorized)
+      try await self.rqesUi.setRQESServiceCredentialAuthorized(authorized, sessionId: session.id)
     }
     guard let signedDocument = try await rqesController.signDocuments().first else {
       return nil
     }
-    return Document(
-      id: signedDocument.id,
-      fileURL: try FileManager.default.keepSignedDocument(
-        at: signedDocument.fileURL,
-        documentName: documentName
-      )
+    return try await self.rqesUi.keepSignedDocument(
+      signedDocument,
+      documentName: documentName,
+      sessionId: session.id
     )
   }
   
@@ -101,14 +98,6 @@ final actor RQESInteractorImpl: RQESInteractor {
     await self.rqesUi.updateQTSP(with: qtsp)
   }
   
-  func updateDocument(_ url: URL) async {
-    let name = await self.getSession()?.document?.documentName
-    if let name {
-      let document = DocumentData(documentName: name, uri: url)
-      await self.rqesUi.updateSelectionDocument(with: document)
-    }
-  }
-  
   func getQTSps() async -> [QTSPData] {
     guard let rssp = try? await rqesUi.getRssps() else {
       return []
@@ -117,13 +106,16 @@ final actor RQESInteractorImpl: RQESInteractor {
   }
   
   func openAuthrorizationURL() async throws -> URL {
+    let session = await self.rqesUi.getSessionData()
     let authorizationUrl = try await rqesController.getServiceAuthorizationUrl()
+    try await self.rqesUi.requireSession(session.id)
     return authorizationUrl
   }
   
   func openCredentialAuthrorizationURL() async throws -> URL {
-    if let uri = await self.getSession()?.document?.uri,
-       let certificate = await self.getSession()?.certificate {
+    let session = await self.rqesUi.getSessionData()
+    if let uri = session.document?.uri,
+       let certificate = session.certificate {
       
       let unsignedDocuments = [
         Document(
@@ -136,6 +128,7 @@ final actor RQESInteractorImpl: RQESInteractor {
         credentialInfo: certificate,
         documents: unsignedDocuments
       )
+      try await self.rqesUi.requireSession(session.id)
       return credentialAuthorizationUrl
       
     } else {
@@ -152,14 +145,15 @@ final actor RQESInteractorImpl: RQESInteractor {
       return .success(credentials)
     }
     
-    if let authorizationCode = await self.getSession()?.code {
+    let session = await self.rqesUi.getSessionData()
+    if let authorizationCode = session.code {
       do {
         if await self.rqesUi.getRQESServiceAuthorized() == nil {
           let rQESServiceAuthorized = try await rqesController.authorizeService(authorizationCode)
-          await self.rqesUi.setRQESServiceAuthorized(rQESServiceAuthorized)
+          try await self.rqesUi.setRQESServiceAuthorized(rQESServiceAuthorized, sessionId: session.id)
         }
         let credentials = try await rqesController.getCredentialsList()
-        await self.rqesUi.updateCredentialInfo(with: credentials)
+        try await self.rqesUi.updateCredentialInfo(with: credentials, sessionId: session.id)
         return .success(credentials)
       } catch {
         return .failure(error)

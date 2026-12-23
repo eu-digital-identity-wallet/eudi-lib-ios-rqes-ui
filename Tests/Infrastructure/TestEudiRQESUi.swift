@@ -275,7 +275,7 @@ final class TestEudiRQESUi: XCTestCase {
     XCTAssertFalse(FileManager.default.fileExists(atPath: signedDocument.path(percentEncoded: false)))
   }
 
-  func testReset_WhenTheCredentialIsAuthorized_ThenForgetsTheSessionAndTheAuthorizations() async {
+  func testReset_WhenTheCredentialIsAuthorized_ThenForgetsTheSessionAndTheAuthorizations() async throws {
 
     // Given
     let authorizedService = await TestConstants.getMockAuthorizedService()
@@ -286,7 +286,10 @@ final class TestEudiRQESUi: XCTestCase {
       session: TestConstants.mockSession,
       rqesServiceAuthorized: authorizedService
     )
-    await eudiRQESUi.setRQESServiceCredentialAuthorized(StubRQESServiceCredentialAuthorized())
+    try await eudiRQESUi.setRQESServiceCredentialAuthorized(
+      StubRQESServiceCredentialAuthorized(),
+      sessionId: TestConstants.mockSession.id
+    )
 
     // When
     await eudiRQESUi.reset()

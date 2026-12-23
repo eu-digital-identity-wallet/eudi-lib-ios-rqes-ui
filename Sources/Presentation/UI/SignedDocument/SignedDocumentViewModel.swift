@@ -70,9 +70,6 @@ final class SignedDocumentViewModel<Router: RouterGraph>: ViewModel<Router, Sign
       let selection = await interactor.getSession()
       
       pdfURL = signedDocument?.fileURL
-      if let fileURL = signedDocument?.fileURL {
-        await interactor.updateDocument(fileURL)
-      }
       
       if let documentName = selection?.document?.documentName,
          let qtspName = selection?.qtsp?.name {

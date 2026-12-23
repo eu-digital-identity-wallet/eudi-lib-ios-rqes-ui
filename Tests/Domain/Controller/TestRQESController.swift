@@ -86,10 +86,11 @@ final class TestRQESController: XCTestCase {
   func testSignDocuments_WhenTheCredentialIsAuthorized_ThenReturnsTheSignedDocuments() async throws {
     // Given
     let fileURL = try XCTUnwrap(URL(string: "file://internal/test.pdf"))
-    await eudiRQESUi.setRQESServiceCredentialAuthorized(
+    try await eudiRQESUi.setRQESServiceCredentialAuthorized(
       StubRQESServiceCredentialAuthorized(
         signedDocuments: [Document(id: "id", fileURL: fileURL)]
-      )
+      ),
+      sessionId: eudiRQESUi.getSessionData().id
     )
 
     // When

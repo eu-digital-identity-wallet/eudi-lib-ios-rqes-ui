@@ -176,7 +176,8 @@ extension EudiRQESUi {
     session = session.copy(certificate: certificate)
   }
   
-  func updateCredentialInfo(with info: [CredentialInfo]) async {
+  func updateCredentialInfo(with info: [CredentialInfo], sessionId: UUID) throws {
+    try requireSession(sessionId)
     session = session.copy(credentialCertificate: info)
   }
   
@@ -204,7 +205,8 @@ extension EudiRQESUi {
     self.rqesServiceAuthorized
   }
   
-  func setRQESServiceAuthorized(_ service: RQESServiceAuthorized?) {
+  func setRQESServiceAuthorized(_ service: RQESServiceAuthorized, sessionId: UUID) throws {
+    try requireSession(sessionId)
     self.rqesServiceAuthorized = service
   }
   
@@ -213,9 +215,42 @@ extension EudiRQESUi {
   }
   
   func setRQESServiceCredentialAuthorized(
-    _ service: (any RQESServiceCredentialAuthorizedProtocol & Sendable)?
-  ) {
+    _ service: any RQESServiceCredentialAuthorizedProtocol & Sendable,
+    sessionId: UUID
+  ) throws {
+    try requireSession(sessionId)
     self.rqesServiceCredentialAuthorized = service
+  }
+  
+  /// Keeps the signed document, which then takes the place of the original one in the session. If
+  /// the session has ended in the meantime, the signed document is deleted.
+  func keepSignedDocument(
+    _ document: Document,
+    documentName: String,
+    sessionId: UUID
+  ) throws -> Document {
+    do {
+      try requireSession(sessionId)
+      let fileURL = try FileManager.default.keepSignedDocument(
+        at: document.fileURL,
+        documentName: documentName
+      )
+      session = session.copy(
+        document: DocumentData(documentName: documentName, uri: fileURL)
+      )
+      return Document(id: document.id, fileURL: fileURL)
+    } catch {
+      try? FileManager.default.removeItem(at: document.fileURL)
+      throw error
+    }
+  }
+  
+  /// Throws if this session has ended. A step calls it after it has waited for the QTSP, so that a
+  /// late answer cannot get into the next session.
+  func requireSession(_ id: UUID) throws {
+    guard session.id == id else {
+      throw EudiRQESUiError.invalidState(getState().id)
+    }
   }
   
   func getRssps() throws -> [QTSPData] {
@@ -274,9 +309,9 @@ private extension EudiRQESUi {
   
   func resetCache() async {
     session = SessionData()
-    setRQESService(nil)
-    setRQESServiceAuthorized(nil)
-    setRQESServiceCredentialAuthorized(nil)
+    rqesService = nil
+    rqesServiceAuthorized = nil
+    rqesServiceCredentialAuthorized = nil
     FileManager.default.deleteSignedDocuments()
   }
   

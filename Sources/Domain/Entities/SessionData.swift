@@ -13,10 +13,13 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+import Foundation
 import RqesKit
 
 @Copyable
 struct SessionData {
+  /// Tells this signing session from the next one.
+  let id: UUID
   let document: DocumentData?
   let qtsp: QTSPData?
   let certificate: CredentialInfo?
@@ -24,12 +27,14 @@ struct SessionData {
   let credentialCertificate: [CredentialInfo]?
 
   init(
+    id: UUID = UUID(),
     document: DocumentData? = nil,
     qtsp: QTSPData? = nil,
     certificate: CredentialInfo? = nil,
     code: String? = nil,
     credentialCertificate: [CredentialInfo]? = nil
   ) {
+    self.id = id
     self.document = document
     self.qtsp = qtsp
     self.certificate = certificate

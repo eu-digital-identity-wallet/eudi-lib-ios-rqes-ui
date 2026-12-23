@@ -88,10 +88,6 @@ final class TestSignedDocumentViewModel: XCTestCase {
       when(mock.getSession()).thenReturn(nil)
     }
 
-    stub(interactor) { mock in
-      when(mock.updateDocument(any())).thenDoNothing()
-    }
-
     // When
     await viewModel.initiate()
 
@@ -116,10 +112,6 @@ final class TestSignedDocumentViewModel: XCTestCase {
 
     stub(interactor) { mock in
       when(mock.getSession()).thenReturn(mockSession)
-    }
-
-    stub(interactor) { mock in
-      when(mock.updateDocument(any())).thenDoNothing()
     }
 
     // When
@@ -156,10 +148,6 @@ final class TestSignedDocumentViewModel: XCTestCase {
 
     stub(interactor) { mock in
       when(mock.getSession()).thenReturn(mockSession)
-    }
-
-    stub(interactor) { mock in
-      when(mock.updateDocument(any())).thenDoNothing()
     }
 
     // When
@@ -204,9 +192,6 @@ final class TestSignedDocumentViewModel: XCTestCase {
 
     stub(interactor) { mock in
       when(mock.getSession()).thenReturn(mockSession)
-    }
-    stub(interactor) { mock in
-      when(mock.updateDocument(any())).thenDoNothing()
     }
 
     let (exp, capturedStates) = beginObservation(
@@ -276,7 +261,6 @@ final class TestSignedDocumentViewModel: XCTestCase {
     stub(interactor) { mock in
       when(mock.signDocument()).thenReturn(signedDoc)
       when(mock.getSession()).thenReturn(sessionWithoutQtsp)
-      when(mock.updateDocument(any())).thenDoNothing()
     }
 
     await viewModel.initiate()
@@ -328,8 +312,6 @@ final class TestSignedDocumentViewModel: XCTestCase {
       when(mock.signDocument()).thenReturn(nil)
 
       when(mock.getSession()).thenReturn(nil)
-
-      when(mock.updateDocument(any())).thenDoNothing()
     }
 
     // When

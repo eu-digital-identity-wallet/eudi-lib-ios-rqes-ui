@@ -1024,6 +1024,7 @@ import RqesKit
 // MARK: - Mocks generated from file: '../Sources/Domain/Entities/SessionData.swift'
 
 import Cuckoo
+import Foundation
 import RqesKit
 @testable import EudiRQESUi
 
@@ -1139,16 +1140,6 @@ class MockRQESInteractor: RQESInteractor, Cuckoo.ProtocolMock, @unchecked Sendab
         )
     }
 
-    func updateDocument(_ p0: URL) async {
-        return await cuckoo_manager.call(
-            "updateDocument(_ p0: URL) async",
-            parameters: (p0),
-            escapingParameters: (p0),
-            superclassCall: Cuckoo.MockManager.crashOnProtocolSuperclassCall(),
-            defaultCall: await __defaultImplStub!.updateDocument(p0)
-        )
-    }
-
     func createRQESService(_ p0: QTSPData) async throws {
         return try await cuckoo_manager.callThrows(
             "createRQESService(_ p0: QTSPData) async throws",
@@ -1235,14 +1226,6 @@ class MockRQESInteractor: RQESInteractor, Cuckoo.ProtocolMock, @unchecked Sendab
             let matchers: [Cuckoo.ParameterMatcher<(QTSPData?)>] = [wrap(matchable: p0) { $0 }]
             return .init(stub: cuckoo_manager.createStub(for: MockRQESInteractor.self,
                 method: "updateQTSP(_ p0: QTSPData?) async",
-                parameterMatchers: matchers
-            ))
-        }
-        
-        func updateDocument<M1: Cuckoo.Matchable>(_ p0: M1) -> Cuckoo.ProtocolStubNoReturnFunction<(URL)> where M1.MatchedType == URL {
-            let matchers: [Cuckoo.ParameterMatcher<(URL)>] = [wrap(matchable: p0) { $0 }]
-            return .init(stub: cuckoo_manager.createStub(for: MockRQESInteractor.self,
-                method: "updateDocument(_ p0: URL) async",
                 parameterMatchers: matchers
             ))
         }
@@ -1353,18 +1336,6 @@ class MockRQESInteractor: RQESInteractor, Cuckoo.ProtocolMock, @unchecked Sendab
         
         
         @discardableResult
-        func updateDocument<M1: Cuckoo.Matchable>(_ p0: M1) -> Cuckoo.__DoNotUse<(URL), Void> where M1.MatchedType == URL {
-            let matchers: [Cuckoo.ParameterMatcher<(URL)>] = [wrap(matchable: p0) { $0 }]
-            return cuckoo_manager.verify(
-                "updateDocument(_ p0: URL) async",
-                callMatcher: callMatcher,
-                parameterMatchers: matchers,
-                sourceLocation: sourceLocation
-            )
-        }
-        
-        
-        @discardableResult
         func createRQESService<M1: Cuckoo.Matchable>(_ p0: M1) -> Cuckoo.__DoNotUse<(QTSPData), Void> where M1.MatchedType == QTSPData {
             let matchers: [Cuckoo.ParameterMatcher<(QTSPData)>] = [wrap(matchable: p0) { $0 }]
             return cuckoo_manager.verify(
@@ -1434,10 +1405,6 @@ class RQESInteractorStub:RQESInteractor, @unchecked Sendable {
     }
     
     func updateQTSP(_ p0: QTSPData?) async {
-        return DefaultValueRegistry.defaultValue(for: (Void).self)
-    }
-    
-    func updateDocument(_ p0: URL) async {
         return DefaultValueRegistry.defaultValue(for: (Void).self)
     }
     
