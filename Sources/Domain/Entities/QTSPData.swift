@@ -19,11 +19,15 @@ public struct QTSPData: Equatable, Sendable {
   
   public let name: String
   public let rsspId: String
+  /// The address of the timestamp service. It has no effect at the moment, because `RqesKit` signs at
+  /// the basic level (`ADES_B_B`), which has no timestamp.
   public let tsaUrl: String?
   public let clientId: String
   public let clientSecret: String
   public let authFlowRedirectionURI: String
   public let hashAlgorithm: HashAlgorithmOID
+  /// Whether the signature contains the revocation information of the certificates. It has no effect at
+  /// the moment, because the basic level has none.
   public let includeRevocationInfo: Bool
 
   public init(

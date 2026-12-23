@@ -32,7 +32,7 @@ public protocol EudiRQESUiConfig: Sendable {
   // service, also a token, so keep it off in release builds.
   var printLogs: Bool { get }
 
-  // Receives one signing transaction entry per signed document.
+  // Receives one signing transaction entry per document for each signing attempt.
   // Entries are stored or updated by `transactionIdentifier`. Logger errors do not affect signing.
   var transactionLogger: (any TransactionLogger)? { get }
 }
