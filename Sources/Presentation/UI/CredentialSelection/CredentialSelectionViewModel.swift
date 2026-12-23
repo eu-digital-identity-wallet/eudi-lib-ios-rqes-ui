@@ -82,6 +82,9 @@ final class CredentialSelectionViewModel<Router: RouterGraph>: ViewModel<Router,
   }
   
   private func openAuthorization() {
+    setState {
+      $0.copy(isLoading: true).copy(error: nil)
+    }
     Task {
       do {
         

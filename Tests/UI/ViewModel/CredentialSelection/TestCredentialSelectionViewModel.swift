@@ -189,6 +189,25 @@ final class TestCredentialSelectionViewModel: XCTestCase {
     XCTAssertNil(lastState.error)
   }
 
+  func testNextStep_WhenInvoked_ThenShowsTheLoaderUntilTheResult() async {
+    // Given
+    viewModel.setState { $0.copy(isLoading: false) }
+
+    stub(interactor) { stub in
+      when(stub.openCredentialAuthrorizationURL())
+        .thenThrow(EudiRQESUiError.noDocumentProvided)
+    }
+
+    // When
+    viewModel.nextStep()
+
+    // Then
+    XCTAssertTrue(viewModel.viewState.isLoading)
+
+    await waitUntil { self.viewModel.viewState.error != nil }
+    XCTAssertFalse(viewModel.viewState.isLoading)
+  }
+
   /// Initializes EudiRQESUi for onPause's requireInstance.
   func testNextStep_WhenURLNotOpenable_ThenSetsUnableToOpenBrowserAndCancelActionClearsError() async {
     // Given
