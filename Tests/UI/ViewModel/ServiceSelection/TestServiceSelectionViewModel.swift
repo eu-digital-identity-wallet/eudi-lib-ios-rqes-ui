@@ -267,6 +267,7 @@ final class TestServiceSelectionViewModel: XCTestCase {
 
     // When
     await viewModel.initiate()
+    await waitUntil { capturedStates().count == 1 }
 
     // Then
     guard let retryAction = viewModel.viewState.error?.action else {

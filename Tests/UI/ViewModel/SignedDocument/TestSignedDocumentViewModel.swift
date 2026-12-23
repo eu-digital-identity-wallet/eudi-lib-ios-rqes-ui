@@ -217,8 +217,7 @@ final class TestSignedDocumentViewModel: XCTestCase {
 
     // When
     await viewModel.initiate()
-
-    await waitUntil{ self.viewModel.viewState.error == nil }
+    await waitUntil { capturedStates().count == 1 }
 
     guard let retryAction = viewModel.viewState.error?.action else {
       XCTFail("Retry action should not be nil")

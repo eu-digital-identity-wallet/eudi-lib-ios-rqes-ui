@@ -210,6 +210,7 @@ final class TestDocumentSelectionViewModel: XCTestCase {
 
     // When
     await viewModel.initiate()
+    await waitUntil { capturedStates().count == 1 }
 
     guard let retryAction = viewModel.viewState.error?.action else {
       XCTFail("Retry action is nil")
