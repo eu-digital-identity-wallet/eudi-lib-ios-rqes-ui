@@ -21,7 +21,6 @@ final class TestEudiRQESUiConfig: XCTestCase {
 
   private struct MinimalConfig: EudiRQESUiConfig {
     var rssps: [QTSPData] { [TestConstants.mockQtspData] }
-    var printLogs: Bool { false }
   }
 
   private struct LoggingConfig: EudiRQESUiConfig {
@@ -38,6 +37,14 @@ final class TestEudiRQESUiConfig: XCTestCase {
     // Then
     XCTAssertNil(config.transactionLogger)
     XCTAssertTrue(config.translations.isEmpty)
+  }
+
+  func testPrintLogs_WhenNotImplemented_ThenDefaultsToFalse() {
+    // Given
+    let config: any EudiRQESUiConfig = MinimalConfig()
+
+    // Then
+    XCTAssertFalse(config.printLogs)
   }
 
   func testTransactionLogger_WhenImplemented_ThenReturnsProvidedLogger() {

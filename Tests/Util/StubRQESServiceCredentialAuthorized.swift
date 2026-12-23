@@ -13,6 +13,14 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import Swinject
+import RqesKit
+@testable import EudiRQESUi
 
-extension Assembler: @retroactive @unchecked Sendable {}
+struct StubRQESServiceCredentialAuthorized: RQESServiceCredentialAuthorizedProtocol {
+
+  var signedDocuments: [Document] = []
+
+  func signDocuments(signAlgorithmOID: SigningAlgorithmOID?) async throws -> [Document] {
+    signedDocuments
+  }
+}

@@ -22,16 +22,17 @@ public protocol EudiRQESUiConfig: Sendable {
   // Remote signing service provider list
   var rssps : [QTSPData] { get }
 
-  // Transactions per locale
+  // Translations per locale (for example "de_AT") or language ("de")
   var translations: [String: [LocalizableKey: String]] { get }
 
   // Set SDK Theme
   var theme: ThemeProtocol { get }
 
-  // Can print logs
+  // Prints the errors of the signing service to the console. They can contain the answer of the
+  // service, also a token, so keep it off in release builds.
   var printLogs: Bool { get }
 
-  // Receives one signing transaction entry per signed document.
+  // Receives one signing transaction entry per document for each signing attempt.
   // Entries are stored or updated by `transactionIdentifier`. Logger errors do not affect signing.
   var transactionLogger: (any TransactionLogger)? { get }
 }
@@ -40,6 +41,10 @@ extension EudiRQESUiConfig {
   
   public var translations: [String: [LocalizableKey: String]] {
     [:]
+  }
+
+  public var printLogs: Bool {
+    false
   }
 
   public var transactionLogger: (any TransactionLogger)? {

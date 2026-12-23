@@ -70,9 +70,6 @@ final class SignedDocumentViewModel<Router: RouterGraph>: ViewModel<Router, Sign
       let selection = await interactor.getSession()
       
       pdfURL = signedDocument?.fileURL
-      if let fileURL = signedDocument?.fileURL {
-        await interactor.updateDocument(fileURL)
-      }
       
       if let documentName = selection?.document?.documentName,
          let qtspName = selection?.qtsp?.name {
@@ -99,13 +96,20 @@ final class SignedDocumentViewModel<Router: RouterGraph>: ViewModel<Router, Sign
       }
     } catch {
       setErrorState(.genericServiceErrorMessage) {
-        Task { await self.initiate() }
+        self.retry()
       }
     }
   }
   
   func viewDocument() {
     router.navigateTo(.viewDocument(true))
+  }
+  
+  private func retry() {
+    setState {
+      $0.copy(isLoading: true).copy(error: nil)
+    }
+    Task { await self.initiate() }
   }
   
   private func setErrorState(

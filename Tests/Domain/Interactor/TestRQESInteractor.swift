@@ -48,6 +48,7 @@ final class TestRQESInteractor: XCTestCase {
   }
   
   override func tearDown() {
+    FileManager.default.deleteSignedDocuments()
     self.eudiRQESUi = nil
     self.rqesController = nil
     self.config = nil
@@ -204,6 +205,72 @@ final class TestRQESInteractor: XCTestCase {
     }
   }
   
+  func testFetchCredentials_WhenTheListFailedAfterTheAuthorization_ThenRetryDoesNotAuthorizeAgain() async throws {
+    // Given
+    let mockAuthService = await TestConstants.getMockAuthorizedService()
+    let expectedCredentialInfo = try await TestConstants.getCredentialInfo()
+
+    stub(rqesController) { mock in
+      when(mock.authorizeService(any())).thenReturn(mockAuthService)
+      when(mock.getCredentialsList())
+        .thenThrow(EudiRQESUiError.unableToFetchCredentials)
+        .thenReturn([expectedCredentialInfo])
+    }
+
+    eudiRQESUi = await .init(
+      config: config,
+      router: MockRouterGraph(),
+      session: .init(code: "12345")
+    )
+
+    interactor = RQESInteractorImpl(
+      rqesUi: eudiRQESUi,
+      rqesController: rqesController
+    )
+
+    // When
+    let firstResult = try await interactor.fetchCredentials()
+    let secondResult = try await interactor.fetchCredentials()
+
+    // Then
+    XCTAssertThrowsError(try firstResult.get())
+    XCTAssertEqual(try secondResult.get().count, 1)
+    verify(rqesController, times(1)).authorizeService(any())
+    verify(rqesController, times(2)).getCredentialsList()
+  }
+
+  func testFetchCredentials_WhenTheAuthorizationFailed_ThenRetryAuthorizesAgain() async throws {
+    // Given
+    let mockAuthService = await TestConstants.getMockAuthorizedService()
+
+    stub(rqesController) { mock in
+      when(mock.authorizeService(any()))
+        .thenThrow(EudiRQESUiError.unableToFetchCredentials)
+        .thenReturn(mockAuthService)
+      when(mock.getCredentialsList()).thenReturn([])
+    }
+
+    eudiRQESUi = await .init(
+      config: config,
+      router: MockRouterGraph(),
+      session: .init(code: "12345")
+    )
+
+    interactor = RQESInteractorImpl(
+      rqesUi: eudiRQESUi,
+      rqesController: rqesController
+    )
+
+    // When
+    let firstResult = try await interactor.fetchCredentials()
+    let secondResult = try await interactor.fetchCredentials()
+
+    // Then
+    XCTAssertThrowsError(try firstResult.get())
+    XCTAssertNoThrow(try secondResult.get())
+    verify(rqesController, times(2)).authorizeService(any())
+  }
+
   func testFetchCredentials_WhenCodeIsNotCached_ThenReturnError() async {
     // When
     do {
@@ -253,22 +320,6 @@ final class TestRQESInteractor: XCTestCase {
     XCTAssertEqual(expected, stored)
   }
   
-  func testUpdateDocument_WhenValuePassed_ThenVerifyCachedDocument() async throws {
-    // Given
-    let newFileUrl = try XCTUnwrap(URL(string: "file://new_path/test.pdf"))
-    let expected = DocumentData(
-      documentName: "test.pdf",
-      uri: newFileUrl
-    )
-    
-    // When
-    await interactor.updateDocument(newFileUrl)
-    
-    // Then
-    let stored = await eudiRQESUi.getSessionData().document
-    XCTAssertEqual(expected, stored)
-  }
-  
   func testSaveCertificate_WhenValuePassed_ThenVerifyCachedCertificate() async throws {
     // Given
     let expected = try await TestConstants.getCredentialInfo()
@@ -283,7 +334,7 @@ final class TestRQESInteractor: XCTestCase {
   
   func testOpenAuthrorizationURL_WhenAuthUrlReturnFromService_ThenVerifyUrl() async throws {
     // Given
-    let expectedUrl = try XCTUnwrap(URL(string: "rqes://url"))
+    let expectedUrl = try XCTUnwrap(URL(string: "https://qtsp.test/authorize?client_id=a&state=b"))
     
     stub(rqesController) { mock in
       when(mock.getServiceAuthorizationUrl()).thenReturn(
@@ -296,12 +347,15 @@ final class TestRQESInteractor: XCTestCase {
     
     // Then
     XCTAssertEqual(result, expectedUrl)
+    let session = await eudiRQESUi.getSessionData()
+    XCTAssertTrue(session.isWaitingForCallback)
+    XCTAssertEqual(session.authorizationState, "b")
   }
   
   func testOpenCredentialAuthrorizationURL_WhenSessionIsCachedAndValid_ThenReturnValidUrl() async throws {
     // Given
     let mockCredentialInfo = try await TestConstants.getCredentialInfo()
-    let expectedUrl = try XCTUnwrap(URL(string: "rqes://url"))
+    let expectedUrl = try XCTUnwrap(URL(string: "https://qtsp.test/authorize?client_id=a&state=b"))
     
     stub(rqesController) { mock in
       when(mock.getCredentialAuthorizationUrl(credentialInfo: any(), documents: any())).thenReturn(expectedUrl)
@@ -326,7 +380,9 @@ final class TestRQESInteractor: XCTestCase {
     
     // Then
     XCTAssertEqual(result, expectedUrl)
-    
+    let session = await eudiRQESUi.getSessionData()
+    XCTAssertTrue(session.isWaitingForCallback)
+    XCTAssertEqual(session.authorizationState, "b")
   }
   
   func testOpenCredentialAuthrorizationURL_WhenSessionIsCachedButCertificateIsNil_ThenThrowError() async {
@@ -377,22 +433,15 @@ final class TestRQESInteractor: XCTestCase {
   func testSignDocument_WhenSessionIsValidAndAuthCodeExists_ThenReturnSignedDocument() async throws {
     // Given
     let expectedAuthCode = "12345"
-    let mockAuthService = await TestConstants.getMockAuthorizedService()
-    let expectedUrl = try XCTUnwrap(URL(string: "rqes://file_path/file.pdf"))
-    let expectedSignedDocument: Document = .init(id: "id", fileURL: expectedUrl)
-    
+    let signedUrl = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).pdf")
+    try Data("signed".utf8).write(to: signedUrl)
     
     stub(rqesController) { mock in
-      when(mock.authorizeService(any())).thenReturn(
-        mockAuthService
-      )
-    }
-    
-    stub(rqesController) { mock in
-      when(mock.signDocuments(any())).thenReturn(
+      when(mock.authorizeCredential(any())).thenReturn(StubRQESServiceCredentialAuthorized())
+      when(mock.signDocuments()).thenReturn(
         [
-          .init(id: "id", fileURL: expectedUrl),
-          .init(id: "id2", fileURL: expectedUrl)
+          .init(id: "id", fileURL: signedUrl),
+          .init(id: "id2", fileURL: signedUrl)
         ]
       )
     }
@@ -400,7 +449,7 @@ final class TestRQESInteractor: XCTestCase {
     eudiRQESUi = await .init(
       config: config,
       router: MockRouterGraph(),
-      session: .init(code: expectedAuthCode)
+      session: .init(document: TestConstants.mockDocumentData, code: expectedAuthCode)
     )
     
     interactor = RQESInteractorImpl(
@@ -412,7 +461,97 @@ final class TestRQESInteractor: XCTestCase {
     let result = try await interactor.signDocument()
     
     // Then
-    XCTAssertEqual(result?.id, expectedSignedDocument.id)
+    let fileURL = try XCTUnwrap(result?.fileURL)
+    XCTAssertEqual(result?.id, "id")
+    XCTAssertEqual(fileURL.lastPathComponent, "signed_test.pdf")
+    XCTAssertEqual(try Data(contentsOf: fileURL), Data("signed".utf8))
+    XCTAssertFalse(FileManager.default.fileExists(atPath: signedUrl.path(percentEncoded: false)))
+    let storedUrl = await eudiRQESUi.getSessionData().document?.uri
+    XCTAssertEqual(storedUrl, fileURL)
+  }
+  
+  func testSignDocument_WhenTheServiceReturnsNoDocument_ThenReturnsNil() async throws {
+    // Given
+    stub(rqesController) { mock in
+      when(mock.authorizeCredential(any())).thenReturn(StubRQESServiceCredentialAuthorized())
+      when(mock.signDocuments()).thenReturn([])
+    }
+    
+    eudiRQESUi = await .init(
+      config: config,
+      router: MockRouterGraph(),
+      session: .init(document: TestConstants.mockDocumentData, code: "12345")
+    )
+    
+    interactor = RQESInteractorImpl(
+      rqesUi: eudiRQESUi,
+      rqesController: rqesController
+    )
+    
+    // When
+    let result = try await interactor.signDocument()
+    
+    // Then
+    XCTAssertNil(result)
+  }
+  
+  func testSignDocument_WhenTheSessionHasNoDocument_ThenThrowsErrorAndDoesNotSign() async {
+    // Given
+    eudiRQESUi = await .init(
+      config: config,
+      router: MockRouterGraph(),
+      session: .init(code: "12345")
+    )
+    
+    interactor = RQESInteractorImpl(
+      rqesUi: eudiRQESUi,
+      rqesController: rqesController
+    )
+    
+    // When
+    do {
+      let _ = try await interactor.signDocument()
+      XCTFail("Error should be thrown here")
+    } catch {
+      // Then
+      XCTAssertEqual(error.localizedDescription, EudiRQESUiError.noDocumentProvided.localizedDescription)
+    }
+    verify(rqesController, never()).authorizeCredential(any())
+    verify(rqesController, never()).signDocuments()
+  }
+  
+  func testSignDocument_WhenTheSigningFailedAfterTheAuthorization_ThenRetryDoesNotAuthorizeAgain() async throws {
+    // Given
+    let signedUrl = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).pdf")
+    try Data("signed".utf8).write(to: signedUrl)
+
+    stub(rqesController) { mock in
+      when(mock.authorizeCredential(any())).thenReturn(StubRQESServiceCredentialAuthorized())
+      when(mock.signDocuments())
+        .thenThrow(EudiRQESUiError.unableToSignHashDocument)
+        .thenReturn([.init(id: "id", fileURL: signedUrl)])
+    }
+
+    eudiRQESUi = await .init(
+      config: config,
+      router: MockRouterGraph(),
+      session: .init(document: TestConstants.mockDocumentData, code: "12345")
+    )
+
+    interactor = RQESInteractorImpl(
+      rqesUi: eudiRQESUi,
+      rqesController: rqesController
+    )
+
+    // When
+    let firstResult = try? await interactor.signDocument()
+    let secondResult = try await interactor.signDocument()
+
+    // Then
+    XCTAssertNil(firstResult)
+    XCTAssertEqual(secondResult?.id, "id")
+    verify(rqesController, times(1)).authorizeCredential(any())
+    verify(rqesController, times(2)).signDocuments()
   }
   
   func testSignDocument_WhenSessionIsValidButAuthCodeDoesNotExists_ThenThrowError() async {
@@ -429,23 +568,17 @@ final class TestRQESInteractor: XCTestCase {
   func testSignDocument_WhenSessionIsValidAndAuthCodeExistsButServiceThrowsError_ThenThrowError() async throws {
     // Given
     let expectedAuthCode = "12345"
-    let mockAuthService = await TestConstants.getMockAuthorizedService()
     
     
     stub(rqesController) { mock in
-      when(mock.authorizeService(any())).thenReturn(
-        mockAuthService
-      )
-    }
-    
-    stub(rqesController) { mock in
-      when(mock.signDocuments(any())).thenThrow(EudiRQESUiError.unableToSignHashDocument)
+      when(mock.authorizeCredential(any())).thenReturn(StubRQESServiceCredentialAuthorized())
+      when(mock.signDocuments()).thenThrow(EudiRQESUiError.unableToSignHashDocument)
     }
     
     eudiRQESUi = await .init(
       config: config,
       router: MockRouterGraph(),
-      session: .init(code: expectedAuthCode)
+      session: .init(document: TestConstants.mockDocumentData, code: expectedAuthCode)
     )
     
     interactor = RQESInteractorImpl(
@@ -462,5 +595,206 @@ final class TestRQESInteractor: XCTestCase {
       XCTAssertEqual(error.localizedDescription, EudiRQESUiError.unableToSignHashDocument.localizedDescription)
     }
   }
-  
+
+  func testFetchCredentials_WhenTheAuthorizationArrivesAfterTheSession_ThenTheNextOneIsNotAuthorized() async throws {
+    // Given
+    await makeLateInteractor()
+
+    // When
+    let result = try await interactor.fetchCredentials()
+
+    // Then
+    XCTAssertThrowsError(try result.get())
+    let authorized = await eudiRQESUi.getRQESServiceAuthorized()
+    XCTAssertNil(authorized)
+  }
+
+  func testFetchCredentials_WhenTheCertificatesArriveAfterTheSession_ThenTheNextOneHasNone() async throws {
+    // Given
+    await makeLateInteractor()
+    try await eudiRQESUi.setRQESServiceAuthorized(
+      TestConstants.getMockAuthorizedService(),
+      sessionId: eudiRQESUi.getSessionData().id
+    )
+
+    // When
+    let result = try await interactor.fetchCredentials()
+
+    // Then
+    XCTAssertThrowsError(try result.get())
+    let credentials = await eudiRQESUi.getCredentialInfo()
+    XCTAssertNil(credentials)
+  }
+
+  func testOpenAuthrorizationURL_WhenTheLinkArrivesAfterTheSession_ThenThrows() async {
+    // Given
+    await makeLateInteractor()
+
+    // When
+    let result = try? await interactor.openAuthrorizationURL()
+
+    // Then
+    XCTAssertNil(result)
+    let isWaitingForCallback = await eudiRQESUi.getSessionData().isWaitingForCallback
+    XCTAssertFalse(isWaitingForCallback)
+  }
+
+  func testOpenCredentialAuthrorizationURL_WhenTheLinkArrivesAfterTheSession_ThenThrows() async throws {
+    // Given
+    await makeLateInteractor()
+    await eudiRQESUi.updateCertificate(with: try TestConstants.getCredentialInfo())
+
+    // When
+    let result = try? await interactor.openCredentialAuthrorizationURL()
+
+    // Then
+    XCTAssertNil(result)
+    let isWaitingForCallback = await eudiRQESUi.getSessionData().isWaitingForCallback
+    XCTAssertFalse(isWaitingForCallback)
+  }
+
+  func testSignDocument_WhenTheAuthorizationArrivesAfterTheSession_ThenTheNextOneIsNotAuthorized() async {
+    // Given
+    await makeLateInteractor()
+
+    // When
+    let result = try? await interactor.signDocument()
+
+    // Then
+    XCTAssertNil(result)
+    let authorized = await eudiRQESUi.getRQESServiceCredentialAuthorized()
+    XCTAssertNil(authorized)
+  }
+
+  func testSignDocument_WhenTheDocumentArrivesAfterTheSession_ThenDeletesItAndKeepsTheNextSession() async throws {
+    // Given
+    let signedUrl = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).pdf")
+    try Data("signed".utf8).write(to: signedUrl)
+    await makeLateInteractor(signedDocuments: [.init(id: "id", fileURL: signedUrl)])
+    try await eudiRQESUi.setRQESServiceCredentialAuthorized(
+      StubRQESServiceCredentialAuthorized(),
+      sessionId: eudiRQESUi.getSessionData().id
+    )
+
+    // When
+    let result = try? await interactor.signDocument()
+
+    // Then
+    XCTAssertNil(result)
+    XCTAssertFalse(FileManager.default.fileExists(atPath: signedUrl.path(percentEncoded: false)))
+    XCTAssertFalse(
+      FileManager.default.fileExists(
+        atPath: FileManager.default.signedDocumentsFolder.path(percentEncoded: false)
+      )
+    )
+    let document = await eudiRQESUi.getSessionData().document
+    XCTAssertEqual(document, StubLateRQESController.nextDocument)
+  }
+
+  func testSignDocument_WhenTheDocumentCannotBeKept_ThenDeletesIt() async throws {
+    // Given
+    let signedUrl = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).pdf")
+    try Data("signed".utf8).write(to: signedUrl)
+    stub(rqesController) { mock in
+      when(mock.authorizeCredential(any())).thenReturn(StubRQESServiceCredentialAuthorized())
+      when(mock.signDocuments()).thenReturn([.init(id: "id", fileURL: signedUrl)])
+    }
+    eudiRQESUi = await .init(
+      config: config,
+      router: MockRouterGraph(),
+      session: .init(
+        document: .init(documentName: "missing-folder/a.pdf", uri: signedUrl),
+        code: "12345"
+      )
+    )
+    interactor = RQESInteractorImpl(
+      rqesUi: eudiRQESUi,
+      rqesController: rqesController
+    )
+
+    // When
+    let result = try? await interactor.signDocument()
+
+    // Then
+    XCTAssertNil(result)
+    XCTAssertFalse(FileManager.default.fileExists(atPath: signedUrl.path(percentEncoded: false)))
+  }
+}
+
+private extension TestRQESInteractor {
+
+  /// An interactor whose answers arrive when the next session has already started.
+  func makeLateInteractor(signedDocuments: [Document] = []) async {
+    let router = MockRouterGraph()
+    let screen = await UIViewController()
+    stub(router) { mock in
+      when(mock.clear()).thenDoNothing()
+      when(mock.nextView(for: any())).thenReturn(screen)
+    }
+    eudiRQESUi = await .init(
+      config: config,
+      router: router,
+      session: .init(document: TestConstants.mockDocumentData, code: "12345")
+    )
+    interactor = RQESInteractorImpl(
+      rqesUi: eudiRQESUi,
+      rqesController: StubLateRQESController(
+        rqesUi: eudiRQESUi,
+        signedDocuments: signedDocuments
+      )
+    )
+  }
+}
+
+/// Answers only after the session has ended and the next one has started.
+private struct StubLateRQESController: RQESController {
+
+  static let nextDocument = DocumentData(
+    documentName: "next.pdf",
+    uri: URL(filePath: "/next.pdf")
+  )
+
+  let rqesUi: EudiRQESUi
+  let signedDocuments: [Document]
+
+  func getServiceAuthorizationUrl() async throws -> URL {
+    try await startNextSession()
+    return URL(filePath: "/")
+  }
+
+  func authorizeService(_ authorizationCode: String) async throws -> RQESServiceAuthorized {
+    try await startNextSession()
+    return await TestConstants.getMockAuthorizedService()
+  }
+
+  func authorizeCredential(
+    _ authorizationCode: String
+  ) async throws -> any RQESServiceCredentialAuthorizedProtocol & Sendable {
+    try await startNextSession()
+    return StubRQESServiceCredentialAuthorized()
+  }
+
+  func signDocuments() async throws -> [Document] {
+    try await startNextSession()
+    return signedDocuments
+  }
+
+  func getCredentialsList() async throws -> [CredentialInfo] {
+    try await startNextSession()
+    return [try await TestConstants.getCredentialInfo()]
+  }
+
+  func getCredentialAuthorizationUrl(credentialInfo: CredentialInfo, documents: [Document]) async throws -> URL {
+    try await startNextSession()
+    return URL(filePath: "/")
+  }
+
+  /// Only the first answer starts the next session, so that a later one does not hide what it left.
+  private func startNextSession() async throws {
+    guard await rqesUi.getSessionData().document != Self.nextDocument else {
+      return
+    }
+    await rqesUi.reset()
+    try await rqesUi.initiate(on: UIViewController(), fileUrl: Self.nextDocument.uri)
+  }
 }

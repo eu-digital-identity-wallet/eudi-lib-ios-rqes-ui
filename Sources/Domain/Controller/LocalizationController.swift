@@ -35,11 +35,7 @@ final class LocalizationControllerImpl: LocalizationController {
   }
 
   func get(with key: LocalizableKey, args: [String]) -> String {
-    guard
-      !config.translations.isEmpty,
-      let translations = config.translations[locale.identifier],
-      let translation = translations[key]
-    else {
+    guard let translation = getTranslation(for: key) else {
       return key.defaultTranslation(args: args)
     }
     return translation.format(arguments: args)
@@ -54,12 +50,31 @@ final class LocalizationControllerImpl: LocalizationController {
   }
 }
 
+private extension LocalizationControllerImpl {
+
+  /// The translation for the language and region of the user, for example `de_AT`, or else the one
+  /// for the language alone, `de`.
+  func getTranslation(for key: LocalizableKey) -> String? {
+    let translations = config.translations
+    if let translation = translations[locale.identifier]?[key] {
+      return translation
+    }
+    guard let language = locale.language.languageCode?.identifier else {
+      return nil
+    }
+    return translations[language]?[key]
+  }
+}
+
 private struct LocalizationControllerKey: EnvironmentKey {
   static var defaultValue: LocalizationController {
     if ProcessInfo.processInfo.environment["XCODE_RUNNING_FOR_PREVIEWS"] == "1" {
       return PreviewLocalizationController()
     } else {
-      return DIGraph.shared.resolver.force(LocalizationController.self)
+      return LocalizationControllerImpl(
+        config: EudiRQESUi.requireConfig(),
+        locale: Locale.current
+      )
     }
   }
 }

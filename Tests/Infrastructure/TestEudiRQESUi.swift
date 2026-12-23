@@ -89,7 +89,8 @@ final class TestEudiRQESUi: XCTestCase {
     self.eudiRQESUi = await .init(
       config: self.config,
       router: self.router,
-      state: .rssps
+      state: .rssps,
+      session: .init(isWaitingForCallback: true)
     )
 
     stub(router) { mock in
@@ -114,12 +115,199 @@ final class TestEudiRQESUi: XCTestCase {
 
   }
 
-  func testCalculateNextState_WhenStartingFromNone_ThenReturnsInitial() async throws {
-    // Then
-    try await runResumeTransition(
-      startingFrom: .none,
-      expectedNext: .initial(self.config)
+  func testResume_WhenThereIsNoSession_ThenThrowsAndShowsNothing() async {
+    // Given
+    let container = await UIViewController()
+
+    // When
+    do {
+      try await self.eudiRQESUi.resume(on: container, authorizationCode: "test")
+      XCTFail("Error should be thrown here")
+    } catch {
+      // Then
+      XCTAssertEqual(
+        error.localizedDescription,
+        EudiRQESUiError.invalidState(EudiRQESUi.State.none.id).localizedDescription
+      )
+    }
+    verify(router, never()).clear()
+    let code = await eudiRQESUi.getSessionData().code
+    XCTAssertNil(code)
+  }
+
+  func testResume_WhenNoAnswerIsExpected_ThenTheSessionStaysAsItIs() async throws {
+    // Given
+    let container = await UIViewController()
+    self.eudiRQESUi = await .init(
+      config: config,
+      router: router,
+      state: .credentials,
+      session: TestConstants.mockSession
     )
+
+    // When
+    try await self.eudiRQESUi.resume(on: container, authorizationCode: "test")
+
+    // Then
+    verify(router, never()).clear()
+    let state = await eudiRQESUi.getState()
+    XCTAssertEqual(state, .credentials)
+    let session = await eudiRQESUi.getSessionData()
+    XCTAssertNil(session.code)
+    XCTAssertEqual(session.document, TestConstants.mockDocumentData)
+  }
+
+  func testResume_WhenTheAnswerArrivesTwice_ThenOnlyTheFirstOneCounts() async throws {
+    // Given
+    let container = await UIViewController()
+    let screen = await UIViewController()
+    self.eudiRQESUi = await .init(
+      config: config,
+      router: router,
+      state: .rssps,
+      session: .init(isWaitingForCallback: true)
+    )
+    stub(router) { mock in
+      when(mock.clear()).thenDoNothing()
+      when(mock.nextView(for: any())).thenReturn(screen)
+    }
+    try await self.eudiRQESUi.resume(on: container, authorizationCode: "first")
+
+    // When
+    try await self.eudiRQESUi.resume(on: container, authorizationCode: "second")
+
+    // Then
+    verify(router, times(1)).nextView(for: any())
+    let state = await eudiRQESUi.getState()
+    XCTAssertEqual(state, .credentials)
+    let code = await eudiRQESUi.getSessionData().code
+    XCTAssertEqual(code, "first")
+  }
+
+  func testResume_WhenTheAnswerBelongsToAnotherAuthorization_ThenGoesOnWaiting() async throws {
+    // Given
+    let container = await UIViewController()
+    self.eudiRQESUi = await .init(
+      config: config,
+      router: router,
+      state: .rssps,
+      session: .init(authorizationState: "own", isWaitingForCallback: true)
+    )
+
+    // When
+    try await self.eudiRQESUi.resume(
+      on: container,
+      authorizationCode: "test",
+      authorizationState: "other"
+    )
+
+    // Then
+    verify(router, never()).clear()
+    let state = await eudiRQESUi.getState()
+    XCTAssertEqual(state, .rssps)
+    let session = await eudiRQESUi.getSessionData()
+    XCTAssertNil(session.code)
+    XCTAssertTrue(session.isWaitingForCallback)
+  }
+
+  func testResume_WhenTheAnswerBelongsToTheOpenAuthorization_ThenContinues() async throws {
+    // Given
+    let container = await UIViewController()
+    let screen = await UIViewController()
+    self.eudiRQESUi = await .init(
+      config: config,
+      router: router,
+      state: .rssps,
+      session: .init(authorizationState: "own", isWaitingForCallback: true)
+    )
+    stub(router) { mock in
+      when(mock.clear()).thenDoNothing()
+      when(mock.nextView(for: any())).thenReturn(screen)
+    }
+
+    // When
+    try await self.eudiRQESUi.resume(
+      on: container,
+      authorizationCode: "test",
+      authorizationState: "own"
+    )
+
+    // Then
+    let state = await eudiRQESUi.getState()
+    XCTAssertEqual(state, .credentials)
+    let session = await eudiRQESUi.getSessionData()
+    XCTAssertEqual(session.code, "test")
+    XCTAssertFalse(session.isWaitingForCallback)
+  }
+
+  func testResume_WhenTheFirstAnswerArrivesAgainDuringTheSecondAuthorization_ThenGoesOnWaiting() async throws {
+    // Given
+    let container = await UIViewController()
+    self.eudiRQESUi = await .init(
+      config: config,
+      router: router,
+      state: .credentials,
+      session: .init(code: "first", authorizationState: "own", isWaitingForCallback: true)
+    )
+
+    // When
+    try await self.eudiRQESUi.resume(
+      on: container,
+      authorizationCode: "first",
+      authorizationState: "own"
+    )
+
+    // Then
+    verify(router, never()).clear()
+    let state = await eudiRQESUi.getState()
+    XCTAssertEqual(state, .credentials)
+    let isWaitingForCallback = await eudiRQESUi.getSessionData().isWaitingForCallback
+    XCTAssertTrue(isWaitingForCallback)
+  }
+
+  func testResume_WhenTheHostAppPassesNoState_ThenContinues() async throws {
+    // Given
+    let container = await UIViewController()
+    let screen = await UIViewController()
+    self.eudiRQESUi = await .init(
+      config: config,
+      router: router,
+      state: .rssps,
+      session: .init(authorizationState: "own", isWaitingForCallback: true)
+    )
+    stub(router) { mock in
+      when(mock.clear()).thenDoNothing()
+      when(mock.nextView(for: any())).thenReturn(screen)
+    }
+
+    // When
+    try await self.eudiRQESUi.resume(on: container, authorizationCode: "test")
+
+    // Then
+    let state = await eudiRQESUi.getState()
+    XCTAssertEqual(state, .credentials)
+    let code = await eudiRQESUi.getSessionData().code
+    XCTAssertEqual(code, "test")
+  }
+
+  func testResume_WhenTheSessionWasReset_ThenThrows() async {
+    // Given
+    let container = await UIViewController()
+    self.eudiRQESUi = await .init(
+      config: config,
+      router: router,
+      state: .credentials,
+      session: .init(document: TestConstants.mockDocumentData, isWaitingForCallback: true)
+    )
+    await eudiRQESUi.reset()
+
+    // When
+    let result: Void? = try? await self.eudiRQESUi.resume(on: container, authorizationCode: "test")
+
+    // Then
+    XCTAssertNil(result)
+    let state = await eudiRQESUi.getState()
+    XCTAssertEqual(state, .none)
   }
 
   func testCalculateNextState_WhenStartingFromInitial_ThenReturnsCredentials() async throws {
@@ -195,6 +383,152 @@ final class TestEudiRQESUi: XCTestCase {
 
     let authService = await eudiRQESUi.getRQESServiceAuthorized()
     XCTAssertNil(authService)
+  }
+
+  @MainActor
+  func testReset_WhenTheScreenIsOpen_ThenItsPresenterClosesIt() async throws {
+
+    // Given
+    let presenter = RecordingViewController()
+    let screen = StubPresentedViewController(presenter: presenter)
+    stub(router) { mock in
+      when(mock.clear()).thenDoNothing()
+      when(mock.nextView(for: any())).thenReturn(screen)
+    }
+    try await eudiRQESUi.initiate(
+      on: UIViewController(),
+      fileUrl: TestConstants.mockDocumentData.uri
+    )
+
+    // When
+    await eudiRQESUi.reset()
+
+    // Then
+    XCTAssertEqual(presenter.dismissCount, 1)
+  }
+
+  @MainActor
+  func testReset_WhenCalledTwice_ThenClosesTheScreenOnce() async throws {
+
+    // Given
+    let presenter = RecordingViewController()
+    let screen = StubPresentedViewController(presenter: presenter)
+    stub(router) { mock in
+      when(mock.clear()).thenDoNothing()
+      when(mock.nextView(for: any())).thenReturn(screen)
+    }
+    try await eudiRQESUi.initiate(
+      on: UIViewController(),
+      fileUrl: TestConstants.mockDocumentData.uri
+    )
+
+    // When
+    await eudiRQESUi.reset()
+    await eudiRQESUi.reset()
+
+    // Then
+    XCTAssertEqual(presenter.dismissCount, 1)
+  }
+
+  /// UIKit ignores a dismissal while the screen is still opening.
+  @MainActor
+  func testReset_WhenTheScreenDidNotClose_ThenTheNextResetClosesIt() async throws {
+
+    // Given
+    let presenter = RecordingViewController(isDismissalIgnored: true)
+    let screen = StubPresentedViewController(presenter: presenter)
+    stub(router) { mock in
+      when(mock.clear()).thenDoNothing()
+      when(mock.nextView(for: any())).thenReturn(screen)
+    }
+    try await eudiRQESUi.initiate(
+      on: UIViewController(),
+      fileUrl: TestConstants.mockDocumentData.uri
+    )
+
+    // When
+    await eudiRQESUi.reset()
+    await eudiRQESUi.reset()
+
+    // Then
+    XCTAssertEqual(presenter.dismissCount, 2)
+  }
+
+  func testReset_WhenThereIsASignedDocument_ThenDeletesIt() async throws {
+
+    // Given
+    let signedDocument = try makeSignedDocument()
+
+    // When
+    await eudiRQESUi.reset()
+
+    // Then
+    XCTAssertFalse(FileManager.default.fileExists(atPath: signedDocument.path(percentEncoded: false)))
+  }
+
+  func testInitiate_WhenAnEarlierSessionLeftASignedDocument_ThenDeletesIt() async throws {
+
+    // Given
+    let signedDocument = try makeSignedDocument()
+    let screen = await UIViewController()
+    stub(router) { mock in
+      when(mock.clear()).thenDoNothing()
+      when(mock.nextView(for: any())).thenReturn(screen)
+    }
+
+    // When
+    try await eudiRQESUi.initiate(
+      on: UIViewController(),
+      fileUrl: TestConstants.mockDocumentData.uri
+    )
+
+    // Then
+    XCTAssertFalse(FileManager.default.fileExists(atPath: signedDocument.path(percentEncoded: false)))
+  }
+
+  func testInit_WhenAnEarlierSessionLeftASignedDocument_ThenDeletesIt() async throws {
+
+    // Given
+    let signedDocument = try makeSignedDocument()
+
+    // When
+    _ = await EudiRQESUi(config: config)
+
+    // Then
+    XCTAssertFalse(FileManager.default.fileExists(atPath: signedDocument.path(percentEncoded: false)))
+  }
+
+  func testReset_WhenTheCredentialIsAuthorized_ThenForgetsTheSessionAndTheAuthorizations() async throws {
+
+    // Given
+    let authorizedService = await TestConstants.getMockAuthorizedService()
+    self.eudiRQESUi = await .init(
+      config: config,
+      router: router,
+      state: .sign,
+      session: TestConstants.mockSession,
+      rqesServiceAuthorized: authorizedService
+    )
+    try await eudiRQESUi.setRQESServiceCredentialAuthorized(
+      StubRQESServiceCredentialAuthorized(),
+      sessionId: TestConstants.mockSession.id
+    )
+
+    // When
+    await eudiRQESUi.reset()
+
+    // Then
+    let state = await eudiRQESUi.getState()
+    XCTAssertEqual(state, .none)
+
+    let session = await eudiRQESUi.getSessionData()
+    XCTAssertNil(session.document)
+
+    let service = await eudiRQESUi.getRQESServiceAuthorized()
+    XCTAssertNil(service)
+
+    let credential = await eudiRQESUi.getRQESServiceCredentialAuthorized()
+    XCTAssertNil(credential)
   }
 
   func testRequireConfig_WhenInitialized_ThenReturnsConfig() {
@@ -280,7 +614,8 @@ private extension TestEudiRQESUi {
     self.eudiRQESUi = await .init(
       config: config,
       router: router,
-      state: initialState
+      state: initialState,
+      session: .init(isWaitingForCallback: true)
     )
 
     stub(router) { mock in
@@ -294,5 +629,53 @@ private extension TestEudiRQESUi {
 
     let state = await eudiRQESUi.getState()
     XCTAssertEqual(state, expectedNext)
+  }
+}
+
+private extension TestEudiRQESUi {
+
+  func makeSignedDocument() throws -> URL {
+    let file = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).pdf")
+    try Data("signed".utf8).write(to: file)
+    return try FileManager.default.keepSignedDocument(at: file, documentName: "a.pdf")
+  }
+}
+
+private final class RecordingViewController: UIViewController {
+
+  private let isDismissalIgnored: Bool
+  private(set) var dismissCount = 0
+  private(set) var isPresenting = true
+
+  init(isDismissalIgnored: Bool = false) {
+    self.isDismissalIgnored = isDismissalIgnored
+    super.init(nibName: nil, bundle: nil)
+  }
+
+  required init?(coder: NSCoder) {
+    fatalError("init(coder:) has not been implemented")
+  }
+
+  override func dismiss(animated flag: Bool, completion: (() -> Void)? = nil) {
+    dismissCount += 1
+    isPresenting = isDismissalIgnored
+  }
+}
+
+private final class StubPresentedViewController: UIViewController {
+
+  private let presenter: RecordingViewController
+
+  override var presentingViewController: UIViewController? {
+    presenter.isPresenting ? presenter : nil
+  }
+
+  init(presenter: RecordingViewController) {
+    self.presenter = presenter
+    super.init(nibName: nil, bundle: nil)
+  }
+
+  required init?(coder: NSCoder) {
+    fatalError("init(coder:) has not been implemented")
   }
 }

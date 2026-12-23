@@ -15,12 +15,15 @@
  */
 import Swinject
 
-protocol DIGraphType: Sendable {
-  var resolver: Resolver { get }
-  var assembler: Assembler { get }
-  func load()
+/// The dependency container. Swinject does not allow it to be used from several threads at once, so it
+/// belongs to the main actor.
+protocol DIGraphType {
+  @MainActor var resolver: Resolver { get }
+  @MainActor var assembler: Assembler { get }
+  @MainActor func load()
 }
 
+@MainActor
 final class DIGraph: DIGraphType {
   
   static let shared: DIGraphType = DIGraph()

@@ -22,6 +22,7 @@ final class TestRQESController: XCTestCase {
 
   var eudiRQESUi: EudiRQESUi!
   var config: MockEudiRQESUiConfig!
+  var logController: MockLogController!
   var controller: RQESControllerImpl!
 
   override func setUp() async throws {
@@ -39,46 +40,69 @@ final class TestRQESController: XCTestCase {
       router: MockRouterGraph()
     )
 
-    self.controller = RQESControllerImpl(rqesUi: eudiRQESUi)
+    self.logController = MockLogController()
+    stub(logController) { mock in
+      when(mock.log(any(Error.self))).thenDoNothing()
+    }
+
+    self.controller = RQESControllerImpl(rqesUi: eudiRQESUi, logController: logController)
   }
 
   override func tearDown() {
     self.eudiRQESUi = nil
     self.config = nil
+    self.logController = nil
     self.controller = nil
   }
 
   func testGetServiceAuthorizationUrl_WhenNoRQESService_ThenThrowsNoRQESServiceProvided() async {
     // Then
-    await assertThrowsNoService {
+    await assertThrowsAndLogsNoService {
       _ = try await self.controller.getServiceAuthorizationUrl()
     }
   }
 
   func testAuthorizeService_WhenNoRQESService_ThenThrowsNoRQESServiceProvided() async {
     // Then
-    await assertThrowsNoService {
+    await assertThrowsAndLogsNoService {
       _ = try await self.controller.authorizeService("authCode")
     }
   }
 
   func testAuthorizeCredential_WhenNoAuthorizedService_ThenThrowsNoRQESServiceProvided() async {
     // Then
-    await assertThrowsNoService {
+    await assertThrowsAndLogsNoService {
       _ = try await self.controller.authorizeCredential("authCode")
     }
   }
 
-  func testSignDocuments_WhenNoAuthorizedService_ThenThrowsNoRQESServiceProvided() async {
+  func testSignDocuments_WhenTheCredentialIsNotAuthorized_ThenThrowsNoRQESServiceProvided() async {
     // Then
-    await assertThrowsNoService {
-      _ = try await self.controller.signDocuments("authCode")
+    await assertThrowsAndLogsNoService {
+      _ = try await self.controller.signDocuments()
     }
+  }
+
+  func testSignDocuments_WhenTheCredentialIsAuthorized_ThenReturnsTheSignedDocuments() async throws {
+    // Given
+    let fileURL = try XCTUnwrap(URL(string: "file://internal/test.pdf"))
+    try await eudiRQESUi.setRQESServiceCredentialAuthorized(
+      StubRQESServiceCredentialAuthorized(
+        signedDocuments: [Document(id: "id", fileURL: fileURL)]
+      ),
+      sessionId: eudiRQESUi.getSessionData().id
+    )
+
+    // When
+    let result = try await controller.signDocuments()
+
+    // Then
+    XCTAssertEqual(result.map(\.id), ["id"])
   }
 
   func testGetCredentialsList_WhenNoAuthorizedService_ThenThrowsNoRQESServiceProvided() async {
     // Then
-    await assertThrowsNoService {
+    await assertThrowsAndLogsNoService {
       _ = try await self.controller.getCredentialsList()
     }
   }
@@ -89,7 +113,7 @@ final class TestRQESController: XCTestCase {
     let document = Document(id: "id", fileURL: try XCTUnwrap(URL(string: "file://internal/test.pdf")))
 
     // Then
-    await assertThrowsNoService {
+    await assertThrowsAndLogsNoService {
       _ = try await self.controller.getCredentialAuthorizationUrl(
         credentialInfo: credentialInfo,
         documents: [document]
@@ -100,7 +124,7 @@ final class TestRQESController: XCTestCase {
 
 private extension TestRQESController {
 
-  func assertThrowsNoService(
+  func assertThrowsAndLogsNoService(
     _ block: () async throws -> Void,
     file: StaticString = #filePath,
     line: UInt = #line
@@ -116,5 +140,6 @@ private extension TestRQESController {
         line: line
       )
     }
+    verify(logController, times(1)).log(any(Error.self))
   }
 }

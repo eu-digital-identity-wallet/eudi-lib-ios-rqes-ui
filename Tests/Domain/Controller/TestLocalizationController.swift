@@ -68,6 +68,59 @@ final class TestLocalizationController: XCTestCase {
     XCTAssertEqual(result, customGenericErrorTranslation.toLocalizedStringKey)
   }
   
+  func testGet_WhenOnlyTheLanguageIsTranslated_ThenReturnsItsTranslation() {
+    // Given
+    stub(config) { mock in
+      when(mock.translations.get).thenReturn(
+        [
+          "en": [.genericErrorMessage: "Language"],
+          "de": [.genericErrorMessage: "OtherLanguage"]
+        ]
+      )
+    }
+
+    // When
+    let result = self.controller.get(with: .genericErrorMessage)
+
+    // Then
+    XCTAssertEqual(result, "Language")
+  }
+
+  func testGet_WhenTheRegionIsTranslatedToo_ThenTheRegionComesFirst() {
+    // Given
+    stub(config) { mock in
+      when(mock.translations.get).thenReturn(
+        [
+          "en": [.genericErrorMessage: "Language", .signedBy: "Language %@"],
+          "en_US": [.genericErrorMessage: "Region"]
+        ]
+      )
+    }
+
+    // When
+    let translated = self.controller.get(with: .genericErrorMessage)
+    let onlyInLanguage: String = self.controller.get(with: .signedBy, args: ["NISCY"])
+
+    // Then
+    XCTAssertEqual(translated, "Region")
+    XCTAssertEqual(onlyInLanguage, "Language NISCY")
+  }
+
+  func testGet_WhenOnlyAnotherLanguageIsTranslated_ThenReturnsTheDefault() {
+    // Given
+    stub(config) { mock in
+      when(mock.translations.get).thenReturn(
+        ["de": [.genericErrorMessage: "OtherLanguage"]]
+      )
+    }
+
+    // When
+    let result = self.controller.get(with: .genericErrorMessage)
+
+    // Then
+    XCTAssertEqual(result, LocalizableKey.genericErrorMessage.defaultTranslation(args: []))
+  }
+
   func testGet_WhenTranslationIsNotAvailableWithoutArgs_ThenReturnsDefaultStringTranslation() {
     // Given
     stub(config) { mock in
@@ -107,13 +160,16 @@ final class TestLocalizationController: XCTestCase {
     XCTAssertTrue(env.localizationController is PreviewLocalizationController)
   }
 
-  /// Initializes the SDK so that DIGraph is loaded and _config is set.
+  /// Initializes the SDK, because the default value reads its config.
   @MainActor
-  func testEnvironmentValuesLocalizationController_WhenReadingTheDefaultValue_ThenResolvesFromTheDIGraph() async {
+  func testEnvironmentValuesLocalizationController_WhenReadingTheDefaultValue_ThenUsesTheConfigOfTheSDK() async {
     // Given
     let bootConfig = MockEudiRQESUiConfig()
     stub(bootConfig) { mock in
       when(mock.theme.get).thenReturn(AppTheme())
+      when(mock.translations.get).thenReturn(
+        [Locale.current.identifier: [.genericErrorMessage: "CustomGenericError"]]
+      )
     }
     _ = EudiRQESUi(config: bootConfig)
 
@@ -121,7 +177,7 @@ final class TestLocalizationController: XCTestCase {
     let resolved = EnvironmentValues().localizationController
 
     // Then
-    XCTAssertTrue(resolved is LocalizationControllerImpl)
+    XCTAssertEqual(resolved.get(with: .genericErrorMessage), "CustomGenericError")
   }
 
   @MainActor

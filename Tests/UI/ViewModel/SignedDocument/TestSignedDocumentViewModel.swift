@@ -88,10 +88,6 @@ final class TestSignedDocumentViewModel: XCTestCase {
       when(mock.getSession()).thenReturn(nil)
     }
 
-    stub(interactor) { mock in
-      when(mock.updateDocument(any())).thenDoNothing()
-    }
-
     // When
     await viewModel.initiate()
 
@@ -116,10 +112,6 @@ final class TestSignedDocumentViewModel: XCTestCase {
 
     stub(interactor) { mock in
       when(mock.getSession()).thenReturn(mockSession)
-    }
-
-    stub(interactor) { mock in
-      when(mock.updateDocument(any())).thenDoNothing()
     }
 
     // When
@@ -156,10 +148,6 @@ final class TestSignedDocumentViewModel: XCTestCase {
 
     stub(interactor) { mock in
       when(mock.getSession()).thenReturn(mockSession)
-    }
-
-    stub(interactor) { mock in
-      when(mock.updateDocument(any())).thenDoNothing()
     }
 
     // When
@@ -205,20 +193,16 @@ final class TestSignedDocumentViewModel: XCTestCase {
     stub(interactor) { mock in
       when(mock.getSession()).thenReturn(mockSession)
     }
-    stub(interactor) { mock in
-      when(mock.updateDocument(any())).thenDoNothing()
-    }
 
     let (exp, capturedStates) = beginObservation(
       { self.viewModel.viewState },
-      targetCount: 2,
+      targetCount: 3,
       includeInitial: false
     )
 
     // When
     await viewModel.initiate()
-
-    await waitUntil{ self.viewModel.viewState.error == nil }
+    await waitUntil { capturedStates().count == 1 }
 
     guard let retryAction = viewModel.viewState.error?.action else {
       XCTFail("Retry action should not be nil")
@@ -237,6 +221,7 @@ final class TestSignedDocumentViewModel: XCTestCase {
 
     XCTAssertNotNil(firstState.error)
     XCTAssertEqual(firstState.error?.title, .genericErrorMessage)
+    XCTAssertTrue(states.contains { $0.isLoading && $0.error == nil })
 
     XCTAssertNil(lastState.error)
     XCTAssertFalse(lastState.isLoading)
@@ -276,7 +261,6 @@ final class TestSignedDocumentViewModel: XCTestCase {
     stub(interactor) { mock in
       when(mock.signDocument()).thenReturn(signedDoc)
       when(mock.getSession()).thenReturn(sessionWithoutQtsp)
-      when(mock.updateDocument(any())).thenDoNothing()
     }
 
     await viewModel.initiate()
@@ -328,8 +312,6 @@ final class TestSignedDocumentViewModel: XCTestCase {
       when(mock.signDocument()).thenReturn(nil)
 
       when(mock.getSession()).thenReturn(nil)
-
-      when(mock.updateDocument(any())).thenDoNothing()
     }
 
     // When
