@@ -82,7 +82,7 @@ final actor RQESInteractorImpl: RQESInteractor {
       try await self.rqesUi.setRQESServiceCredentialAuthorized(authorized, sessionId: session.id)
     }
     guard let signedDocument = try await rqesController.signDocuments().first else {
-      return nil
+      throw EudiRQESUiError.unableToSignHashDocument
     }
     return try await self.rqesUi.keepSignedDocument(
       signedDocument,

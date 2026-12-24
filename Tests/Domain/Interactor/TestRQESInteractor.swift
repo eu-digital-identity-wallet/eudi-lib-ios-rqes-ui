@@ -531,7 +531,7 @@ final class TestRQESInteractor: XCTestCase {
     XCTAssertEqual(storedUrl, fileURL)
   }
   
-  func testSignDocument_WhenTheServiceReturnsNoDocument_ThenReturnsNil() async throws {
+  func testSignDocument_WhenTheServiceReturnsNoDocument_ThenThrowsError() async throws {
     // Given
     stub(rqesController) { mock in
       when(mock.authorizeCredential(any())).thenReturn(StubRQESServiceCredentialAuthorized())
@@ -550,10 +550,13 @@ final class TestRQESInteractor: XCTestCase {
     )
     
     // When
-    let result = try await interactor.signDocument()
-    
-    // Then
-    XCTAssertNil(result)
+    do {
+      let _ = try await interactor.signDocument()
+      XCTFail("Error should be thrown here")
+    } catch {
+      // Then
+      XCTAssertEqual(error.localizedDescription, EudiRQESUiError.unableToSignHashDocument.localizedDescription)
+    }
   }
   
   func testSignDocument_WhenTheSessionHasNoDocument_ThenThrowsErrorAndDoesNotSign() async {
