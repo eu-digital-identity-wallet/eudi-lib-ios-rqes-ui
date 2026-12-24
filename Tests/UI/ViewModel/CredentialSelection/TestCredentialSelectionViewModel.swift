@@ -134,7 +134,7 @@ final class TestCredentialSelectionViewModel: XCTestCase {
     // Given
     let expectation = XCTestExpectation(description: "SaveCertificate called")
 
-    let credentialDataUIModel = CredentialDataUIModel(id: "id", name: "description")
+    let credentialDataUIModel = CredentialDataUIModel(id: "id", name: .custom("description"))
     let expectedCredentialInfo = try await TestConstants.getCredentialInfo()
     let expectedCredentialInfos = [expectedCredentialInfo]
 

@@ -64,7 +64,7 @@ public enum LocalizableKey: Sendable, Equatable, Hashable {
     case .selectService: "Select signing service"
     case .selectServiceSubtitle: "Remote Signing Service enables secure online document signing."
     case .selectCertificate: "Select signing certificate"
-    case .certificate: "CERTIFICATE"
+    case .certificate: "Certificate"
     case .selectCertificateSubtitle: "Please confirm signing with one of the following certificates:"
     case .success: "Success!"
     case .successfullySignedDocument: "You have successfully signed your document."

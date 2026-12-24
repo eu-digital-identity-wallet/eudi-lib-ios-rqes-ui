@@ -17,14 +17,14 @@ import RqesKit
 
 struct CredentialDataUIModel: Identifiable, Equatable {
   let id: String
-  let name: String
+  let name: LocalizableKey
 }
 
 extension CredentialInfo {
   func toUi() -> CredentialDataUIModel {
     CredentialDataUIModel(
       id: credentialID,
-      name: description ?? "Credential"
+      name: description.flatMap { $0.isEmpty ? nil : .custom($0) } ?? .certificate
     )
   }
 }
