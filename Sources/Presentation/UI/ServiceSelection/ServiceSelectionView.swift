@@ -73,7 +73,7 @@ private func content(
         .font(EudiRQESUi.requireTheme().font.bodyMedium.font)
         .foregroundStyle(EudiRQESUi.requireTheme().color.primaryLabel)
       Spacer()
-      if selectedItem.wrappedValue?.rsspId == item.rsspId {
+      if selectedItem.wrappedValue == item {
         Image(systemName: "checkmark")
           .foregroundColor(.accentColor)
       }
@@ -81,7 +81,7 @@ private func content(
     .listRowInsets(EdgeInsets())
     .contentShape(Rectangle())
     .onTapGesture {
-      if selectedItem.wrappedValue?.rsspId == item.rsspId {
+      if selectedItem.wrappedValue == item {
         selectedItem.wrappedValue = nil
       } else {
         selectedItem.wrappedValue = item

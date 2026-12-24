@@ -73,16 +73,16 @@ final class ServiceSelectionViewModel<Router: RouterGraph>: ViewModel<Router, Se
   }
   
   func openAuthorization() {
+    let selectedItem = selectedItem
     setState {
       $0.copy(isLoading: true).copy(error: nil)
     }
     Task {
       do {
-        if let selectedItem {
-          try await interactor.createRQESService(selectedItem)
-        } else {
+        guard let selectedItem else {
           throw EudiRQESUiError.noRQESServiceProvided
         }
+        try await interactor.createRQESService(selectedItem)
         
         let authorizationUrl = try await interactor.openAuthrorizationURL()
         

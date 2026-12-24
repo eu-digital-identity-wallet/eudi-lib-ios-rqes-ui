@@ -81,8 +81,9 @@ struct ContentScreenView<Content: View>: View {
       $0.toolbar {
         toolbarContent
       }
-      .disabled(isLoading)
     }
+    .disabled(isLoading)
+    .navigationBarBackButtonHidden(isLoading)
     .background(background)
     .fastenDynamicType()
   }

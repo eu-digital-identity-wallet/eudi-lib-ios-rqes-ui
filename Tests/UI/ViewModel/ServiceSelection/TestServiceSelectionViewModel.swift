@@ -142,6 +142,28 @@ final class TestServiceSelectionViewModel: XCTestCase {
     verify(interactor, never()).cancelAuthorization()
   }
 
+  /// 1. The user taps "Proceed", and the SDK prepares the page of the service.
+  /// 2. The selection changes before the page is ready.
+  ///
+  /// Expected result:
+  /// The session keeps the service whose page opens.
+  func testOpenAuthorization_WhenTheSelectionChangesMeanwhile_ThenKeepsTheServiceOfThePage() async throws {
+    // Given
+    let presenter = try await presentScreen(with: router)
+    let authorizationUrl = try XCTUnwrap(URL(string: "https://test"))
+    viewModel = ServiceSelectionViewModel(router: router, interactor: interactor) { _ in true }
+    stubAuthorization(url: authorizationUrl)
+
+    // When
+    viewModel.nextStep()
+    viewModel.selectedItem = nil
+    await waitUntil { presenter.dismissCount > 0 }
+
+    // Then
+    XCTAssertEqual(presenter.dismissCount, 1)
+    verify(interactor).updateQTSP(equal(to: TestConstants.mockQtspData))
+  }
+
   func testNextStep_WhenInvoked_ThenShowsTheLoaderUntilTheResult() async {
     // Given
     viewModel.selectedItem = nil
