@@ -598,6 +598,29 @@ final class TestEudiRQESUi: XCTestCase {
   }
 
   @MainActor
+  func testReset_WhenTheScreenIsClosing_ThenTheScreenOfTheHostStaysOpen() async throws {
+
+    // Given
+    let presenter = RecordingViewController()
+    let screen = StubPresentedViewController(presenter: presenter)
+    stub(router) { mock in
+      when(mock.clear()).thenDoNothing()
+      when(mock.nextView(for: any())).thenReturn(screen)
+    }
+    try await eudiRQESUi.initiate(
+      on: presenter,
+      fileUrl: TestConstants.mockDocumentData.uri
+    )
+    screen.isClosing = true
+
+    // When
+    await eudiRQESUi.reset()
+
+    // Then
+    XCTAssertEqual(presenter.dismissCount, 0)
+  }
+
+  @MainActor
   func testReset_WhenTheScreenIsOpen_ThenItsPresenterClosesIt() async throws {
 
     // Given

@@ -162,10 +162,12 @@ extension EudiRQESUi {
     await pause(animated: animated)
   }
   
-  /// Closes the screen of the SDK, together with a dialog or a share sheet that is open over it.
+  /// Closes the screen of the SDK, together with a dialog or a share sheet that is open over it. While
+  /// the screen is closing, a second call would close the screen of the host below it.
   @MainActor
   func pause(animated: Bool = true) async {
-    viewController?.presentingViewController?.dismiss(animated: animated)
+    guard let viewController, !viewController.isBeingDismissed else { return }
+    viewController.presentingViewController?.dismiss(animated: animated)
   }
   
   func updateQTSP(with qtsp: QTSPData? = nil) async {
