@@ -87,8 +87,8 @@ final class DocumentSelectionViewModel<Router: RouterGraph>: ViewModel<Router, D
         error: ContentErrorView.Config(
           title: .genericErrorMessage,
           description: .genericErrorDocumentNotFound,
-          cancelAction: onCancel,
-          action: { Task { await self.initiate() } }
+          cancelAction: { [weak self] in self?.onCancel() },
+          action: { [weak self] in Task { await self?.initiate() } }
         )
       )
     }
@@ -104,8 +104,8 @@ final class DocumentSelectionViewModel<Router: RouterGraph>: ViewModel<Router, D
       actionText: .view,
       leadingIcon: Image(.stepOne),
       leadingIconTint: EudiRQESUi.requireTheme().color.success,
-      action: {
-        self.viewDocument()
+      action: { [weak self] in
+        self?.viewDocument()
       }
     )
   }
@@ -129,8 +129,8 @@ final class DocumentSelectionViewModel<Router: RouterGraph>: ViewModel<Router, D
         leadingIcon: Image(.stepTwo),
         leadingIconTint: EudiRQESUi.requireTheme().color.primaryLabel,
         enabled: true,
-        action: {
-          self.selectService()
+        action: { [weak self] in
+          self?.selectService()
         }
       )
     }
@@ -142,8 +142,8 @@ final class DocumentSelectionViewModel<Router: RouterGraph>: ViewModel<Router, D
       subtitle: .signingCertificateDescription,
       leadingIcon: Image(.stepThree),
       leadingIconTint: EudiRQESUi.requireTheme().color.primaryLabel,
-      action: {
-        self.selectCertificate()
+      action: { [weak self] in
+        self?.selectCertificate()
       }
     )
   }

@@ -32,25 +32,6 @@ class ContainerViewController<Content: View>: UIViewController {
   
   override func viewDidLoad() {
     super.viewDidLoad()
-    let hostingController = UIHostingController(rootView: rootView)
-    addChild(hostingController)
-    pinToEdges(hostingController.view)
-  }
-}
-
-private extension ContainerViewController {
-  
-  func pinToEdges(_ subview: UIView) {
-
-    subview.translatesAutoresizingMaskIntoConstraints = false
-    
-    view.addSubview(subview)
-    
-    NSLayoutConstraint.activate([
-      subview.topAnchor.constraint(equalTo: view.topAnchor),
-      subview.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-      subview.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-      subview.bottomAnchor.constraint(equalTo: view.bottomAnchor)
-    ])
+    embed(UIHostingController(rootView: rootView))
   }
 }

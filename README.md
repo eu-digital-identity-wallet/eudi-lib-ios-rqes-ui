@@ -260,9 +260,13 @@ them to `resume`, with the view controller that is on top. A signing has two suc
 the service authorization and one for the credential authorization.
 
 Any app or web page can open the callback link. While a signing is open, a callback that the SDK does
-not wait for, or whose `state` is not the one of the open authorization, changes nothing. Without a
-signing session, for example because iOS has closed your app while the user was in the browser,
-`resume` throws `EudiRQESUiError`, so catch it and tell the user to start the signing again.
+not wait for, or whose `state` is not the one of the open authorization, changes nothing.
+
+If the user declines at the QTSP, the link carries an `error` and no `code`. Do not forward it: the
+signing ends when the next one starts or when you call `reset()`.
+
+Without a signing session, for example because iOS has closed your app while the user was in the
+browser, `resume` throws `EudiRQESUiError`, so catch it and tell the user to start the signing again.
 
 ```swift
 import EudiRQESUi
@@ -329,7 +333,10 @@ file in its place until then. For a file outside your app, for example from
 `startAccessingSecurityScopedResource()` gives you.
 
 The SDK presents its screens over your view controller and drives the flow until either the success
-screen completes or the user cancels.
+screen completes or the user cancels. There is one signing at a time: if the screen of an earlier one
+is still open, it shows the new document instead, and a dialog or a screen of your app that lies over
+it is closed. If the earlier screen is open in another window, it is closed, and the new one opens over
+your view controller.
 
 ### 6. Ending a session
 
@@ -351,7 +358,7 @@ original file is never changed or deleted.
 
 ## Theming and rebranding
 
-The SDK renders its own screens with **its own theme** — your app's global styling (tint color, fonts, etc.) is not applied to them. It follows the system light/dark setting automatically (the colors and the wordmark that ship with the SDK provide matching light/dark variants). The theme is resolved once, from the `theme` you set on your `EudiRQESUiConfig`, when you create the `EudiRQESUi` instance — so it is effectively start-up configuration.
+The SDK renders its own screens with **its own theme** — your app's global styling (tint color, fonts, etc.) is not applied to them, except for the tint color of the buttons in the navigation bar. It follows the system light/dark setting automatically (the colors and the wordmark that ship with the SDK provide matching light/dark variants). The theme is resolved once, from the `theme` you set on your `EudiRQESUiConfig`, when you create the `EudiRQESUi` instance — so it is effectively start-up configuration.
 
 You can rebrand the SDK along three independent axes:
 

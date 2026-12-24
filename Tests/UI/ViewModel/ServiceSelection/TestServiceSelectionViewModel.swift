@@ -99,74 +99,83 @@ final class TestServiceSelectionViewModel: XCTestCase {
       when(mock.pop()).thenDoNothing()
     }
 
-    let (exp, capturedStates) = beginObservation(
-      { self.viewModel.viewState },
-      targetCount: 2
-    )
-
     // When
     viewModel.nextStep()
 
     await waitUntil{ self.viewModel.viewState.error != nil }
 
     // Then
-    await fulfillment(of: [exp], timeout: 1.0)
+    XCTAssertEqual(viewModel.viewState.error?.title, .genericErrorMessage)
+    XCTAssertEqual(viewModel.viewState.error?.description, .genericServiceErrorMessage)
 
-    let states = capturedStates()
-    guard let firstState = states.first, let lastState = states.last else {
-      XCTFail("Expected error in state, but was nil")
-      return
-    }
-    XCTAssertNil(firstState.error)
-    XCTAssertNotNil(lastState.error)
-    XCTAssertEqual(lastState.error?.title, .genericErrorMessage)
+    // When
+    viewModel.viewState.error?.cancelAction?()
 
-    guard let cancelAction = states.last!.error?.cancelAction else {
-      XCTFail("cancelAction should not be nil")
-      return
-    }
-    cancelAction()
+    // Then
     verify(router).pop()
   }
 
-  func testOpenAuthorization_WhenAllSucceeds_ThenNoErrorAndPauseCalled() async {
+  func testOpenAuthorization_WhenTheBrowserOpens_ThenTheScreenClosesAfterwards() async throws {
     // Given
-    let qtsp = TestConstants.mockQtspData
-
-    viewModel.selectedItem = qtsp
-
-    let expectedURL = URL(string: "https://test")!
-
-    stub(interactor) { stub in
-      when(stub.createRQESService(equal(to: qtsp))).thenDoNothing()
-      when(stub.openAuthrorizationURL()).thenReturn(expectedURL)
-      when(stub.updateQTSP(equal(to: qtsp))).thenDoNothing()
+    let presenter = try await presentScreen(with: router)
+    let authorizationUrl = try XCTUnwrap(URL(string: "https://test"))
+    var openedUrl: URL?
+    var dismissCountWhileOpening: Int?
+    viewModel = ServiceSelectionViewModel(router: router, interactor: interactor) { url in
+      openedUrl = url
+      dismissCountWhileOpening = presenter.dismissCount
+      return true
     }
+    stubAuthorization(url: authorizationUrl)
 
-    let (exp, capturedStates) = beginObservation(
-      { self.viewModel.viewState },
-      targetCount: 2
-    )
+    // When
+    viewModel.nextStep()
+    await waitUntil { presenter.dismissCount > 0 }
+
+    // Then
+    XCTAssertEqual(openedUrl, authorizationUrl)
+    XCTAssertEqual(dismissCountWhileOpening, 0)
+    XCTAssertEqual(presenter.dismissCount, 1)
+    XCTAssertNil(viewModel.viewState.error)
+    verify(interactor).createRQESService(equal(to: TestConstants.mockQtspData))
+    verify(interactor).updateQTSP(equal(to: TestConstants.mockQtspData))
+    verify(interactor, never()).cancelAuthorization()
+  }
+
+  /// 1. The user taps "Proceed", and the SDK prepares the page of the service.
+  /// 2. The selection changes before the page is ready.
+  ///
+  /// Expected result:
+  /// The session keeps the service whose page opens.
+  func testOpenAuthorization_WhenTheSelectionChangesMeanwhile_ThenKeepsTheServiceOfThePage() async throws {
+    // Given
+    let presenter = try await presentScreen(with: router)
+    let authorizationUrl = try XCTUnwrap(URL(string: "https://test"))
+    viewModel = ServiceSelectionViewModel(router: router, interactor: interactor) { _ in true }
+    stubAuthorization(url: authorizationUrl)
+
+    // When
+    viewModel.nextStep()
+    viewModel.selectedItem = nil
+    await waitUntil { presenter.dismissCount > 0 }
+
+    // Then
+    XCTAssertEqual(presenter.dismissCount, 1)
+    verify(interactor).updateQTSP(equal(to: TestConstants.mockQtspData))
+  }
+
+  func testNextStep_WhenInvoked_ThenShowsTheLoaderUntilTheResult() async {
+    // Given
+    viewModel.selectedItem = nil
 
     // When
     viewModel.nextStep()
 
-    await waitUntil{ self.viewModel.viewState.error != nil }
-
-    await fulfillment(of: [exp], timeout: 1.0)
-
     // Then
-    let states = capturedStates()
-    guard let lastState = states.last else {
-      XCTFail("Expected error in state, but was nil")
-      return
-    }
+    XCTAssertTrue(viewModel.viewState.isLoading)
 
-    XCTAssertFalse(lastState.isLoading)
-
-    verify(interactor).createRQESService(equal(to: qtsp))
-    verify(interactor).openAuthrorizationURL()
-    verify(interactor).updateQTSP(equal(to: qtsp))
+    await waitUntil { self.viewModel.viewState.error != nil }
+    XCTAssertFalse(viewModel.viewState.isLoading)
   }
 
   func testOpenAuthorization_WhenSelectedItemIsNil_ThenThrowError() async {
@@ -211,25 +220,15 @@ final class TestServiceSelectionViewModel: XCTestCase {
     verify(interactor, never()).updateQTSP(any())
   }
 
-  /// Initializes EudiRQESUi for onPause's requireInstance. The error is set with unableToOpenBrowser and the
-  /// cancelAction clears it.
-  func testOpenAuthorization_WhenURLNotOpenable_ThenSetsUnableToOpenBrowserAndCancelActionClearsError() async {
+  /// The screen of the SDK is open and the authorization page has a link that no app opens.
+  ///
+  /// Expected result:
+  /// The screen stays open and shows the error, and cancelling the error clears it. The session
+  /// forgets the service, so the user can choose one again.
+  func testOpenAuthorization_WhenTheBrowserCannotOpen_ThenTheScreenStaysAndShowsTheError() async throws {
     // Given
-    let bootConfig = MockEudiRQESUiConfig()
-    stub(bootConfig) { mock in
-      when(mock.theme.get).thenReturn(AppTheme())
-    }
-    _ = EudiRQESUi(config: bootConfig, router: router)
-
-    let qtsp = TestConstants.mockQtspData
-    viewModel.selectedItem = qtsp
-    let unopenableURL = URL(string: "rqes-x-test-unknown://example.com")!
-
-    stub(interactor) { stub in
-      when(stub.createRQESService(equal(to: qtsp))).thenDoNothing()
-      when(stub.openAuthrorizationURL()).thenReturn(unopenableURL)
-      when(stub.updateQTSP(equal(to: qtsp))).thenDoNothing()
-    }
+    let presenter = try await presentScreen(with: router)
+    try stubAuthorization(url: XCTUnwrap(URL(string: "rqes-x-test-unknown://example.com")))
 
     // When
     viewModel.nextStep()
@@ -237,14 +236,36 @@ final class TestServiceSelectionViewModel: XCTestCase {
 
     // Then
     XCTAssertEqual(viewModel.viewState.error?.description, .unableToOpenBrowser)
+    XCTAssertFalse(viewModel.viewState.isLoading)
+    XCTAssertEqual(presenter.dismissCount, 0)
+    verify(interactor).cancelAuthorization()
+    verify(interactor).updateQTSP(equal(to: nil))
 
-    guard let cancelAction = viewModel.viewState.error?.cancelAction else {
-      XCTFail("cancelAction should not be nil")
-      return
+    // When
+    viewModel.viewState.error?.cancelAction?()
+
+    // Then
+    XCTAssertNil(viewModel.viewState.error)
+  }
+
+  func testErrorAction_WhenTheBrowserCouldNotOpen_ThenItIsOpenedAgain() async throws {
+    // Given
+    let presenter = try await presentScreen(with: router)
+    var results = [false, true]
+    viewModel = ServiceSelectionViewModel(router: router, interactor: interactor) { _ in
+      results.removeFirst()
     }
-    cancelAction()
+    try stubAuthorization(url: XCTUnwrap(URL(string: "https://test")))
+    viewModel.nextStep()
+    await waitUntil { self.viewModel.viewState.error != nil }
 
-    await waitUntil { self.viewModel.viewState.error == nil }
+    // When
+    viewModel.viewState.error?.action?()
+    await waitUntil { presenter.dismissCount > 0 }
+
+    // Then
+    XCTAssertTrue(results.isEmpty)
+    XCTAssertEqual(presenter.dismissCount, 1)
     XCTAssertNil(viewModel.viewState.error)
   }
 
@@ -291,5 +312,18 @@ final class TestServiceSelectionViewModel: XCTestCase {
     XCTAssertNil(lastState.error)
     XCTAssertEqual(lastState.services, qtspData)
     XCTAssertFalse(lastState.isLoading)
+  }
+}
+
+@MainActor
+private extension TestServiceSelectionViewModel {
+  func stubAuthorization(url: URL) {
+    viewModel.selectedItem = TestConstants.mockQtspData
+    stub(interactor) { stub in
+      when(stub.createRQESService(any())).thenDoNothing()
+      when(stub.openAuthrorizationURL()).thenReturn(url)
+      when(stub.updateQTSP(any())).thenDoNothing()
+      when(stub.cancelAuthorization()).thenDoNothing()
+    }
   }
 }

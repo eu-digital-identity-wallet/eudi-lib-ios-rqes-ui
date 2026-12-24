@@ -63,6 +63,7 @@ struct CardView: View {
           .resizable()
           .scaledToFit()
           .frame(width: 24, height: 24)
+          .accessibilityHidden(true)
       }
 
       VStack(alignment: .leading, spacing: SPACING_NONE) {
@@ -88,13 +89,16 @@ struct CardView: View {
           .resizable()
           .scaledToFit()
           .frame(width: 20, height: 20)
-          .foregroundStyle(Color.accentColor)
+          .foregroundStyle(EudiRQESUi.requireTheme().color.accent)
+          .accessibilityHidden(true)
       }
     }
     .contentShape(Rectangle())
     .onTapGesture {
       action?()
     }
+    .accessibilityElement(children: .combine)
+    .accessibilityAddTraits(action != nil ? .isButton : [])
     .padding(.all, mainTextVerticalPadding != nil ? mainTextVerticalPadding : SPACING_MEDIUM)
     .background(type.backgroundColor())
     .cornerRadius(13)

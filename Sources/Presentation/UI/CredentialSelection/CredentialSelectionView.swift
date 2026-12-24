@@ -35,6 +35,7 @@ struct CredentialSelectionView<Router: RouterGraph>: View {
       isLoading: viewModel.viewState.isLoading
     ) {
       content(
+        localization: localization,
         credentials: viewModel.viewState.credentials,
         selectedItem: $selectedItem
       )
@@ -72,18 +73,20 @@ struct CredentialSelectionView<Router: RouterGraph>: View {
 @MainActor
 @ViewBuilder
 private func content(
+  localization: LocalizationController,
   credentials: [CredentialDataUIModel],
   selectedItem: Binding<CredentialDataUIModel?>
 ) -> some View {
   List(credentials) { item in
     HStack {
-      Text(item.name)
+      Text(localization.get(with: item.name))
         .font(EudiRQESUi.requireTheme().font.bodyMedium.font)
         .foregroundStyle(EudiRQESUi.requireTheme().color.primaryLabel)
       Spacer()
       if item.id == selectedItem.wrappedValue?.id {
         Image(systemName: "checkmark")
           .foregroundColor(EudiRQESUi.requireTheme().color.accent)
+          .accessibilityHidden(true)
       }
     }
     .listRowInsets(EdgeInsets())
@@ -95,6 +98,8 @@ private func content(
         selectedItem.wrappedValue = item
       }
     }
+    .accessibilityElement(children: .combine)
+    .accessibilityAddTraits(item.id == selectedItem.wrappedValue?.id ? [.isButton, .isSelected] : .isButton)
   }
   .listStyle(.plain)
 }
@@ -105,12 +110,13 @@ private func content(
       title: .custom("Select certificate")
     ) {
       content(
+        localization: PreviewLocalizationController(),
         credentials: [
-          CredentialDataUIModel(id: "1", name: "Certificate 1"),
-          CredentialDataUIModel(id: "2", name: "Certificate 2"),
-          CredentialDataUIModel(id: "4", name: "Certificate 3")
+          CredentialDataUIModel(id: "1", name: .custom("Certificate 1")),
+          CredentialDataUIModel(id: "2", name: .custom("Certificate 2")),
+          CredentialDataUIModel(id: "4", name: .custom("Certificate 3"))
         ],
-        selectedItem: .constant(CredentialDataUIModel(id: "4", name: "Certificate 3"))
+        selectedItem: .constant(CredentialDataUIModel(id: "4", name: .custom("Certificate 3")))
       )
     }
     .environment(\.localizationController, PreviewLocalizationController())
@@ -123,12 +129,13 @@ private func content(
       title: .custom("Select certificate")
     ) {
       content(
+        localization: PreviewLocalizationController(),
         credentials: [
-          CredentialDataUIModel(id: "1", name: "Certificate 1"),
-          CredentialDataUIModel(id: "2", name: "Certificate 2"),
-          CredentialDataUIModel(id: "4", name: "Certificate 3")
+          CredentialDataUIModel(id: "1", name: .custom("Certificate 1")),
+          CredentialDataUIModel(id: "2", name: .custom("Certificate 2")),
+          CredentialDataUIModel(id: "4", name: .custom("Certificate 3"))
         ],
-        selectedItem: .constant(CredentialDataUIModel(id: "4", name: "Certificate 3"))
+        selectedItem: .constant(CredentialDataUIModel(id: "4", name: .custom("Certificate 3")))
       )
     }
     .environment(\.localizationController, PreviewLocalizationController())

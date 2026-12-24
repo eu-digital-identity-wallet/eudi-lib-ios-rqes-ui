@@ -27,7 +27,7 @@ struct LoadingView: View {
         ProgressView()
           .progressViewStyle(
             CircularProgressViewStyle(
-              tint: .blue
+              tint: EudiRQESUi.requireTheme().color.accent
             )
           )
         Spacer()

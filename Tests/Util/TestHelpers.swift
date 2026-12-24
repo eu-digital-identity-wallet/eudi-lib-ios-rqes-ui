@@ -13,7 +13,9 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import Foundation
+import Cuckoo
+import UIKit
+@testable import EudiRQESUi
 
 @MainActor
 func waitUntil(
@@ -24,4 +26,25 @@ func waitUntil(
   while !condition(), Date() < end {
     try? await Task.sleep(nanoseconds: 20_000_000)
   }
+}
+
+/// Starts a signing session whose screen is on display.
+/// - Returns: The view controller that presents the screen.
+@MainActor
+func presentScreen(with router: MockRouterGraph) async throws -> RecordingViewController {
+  let config = MockEudiRQESUiConfig()
+  stub(config) { mock in
+    when(mock.theme.get).thenReturn(AppTheme())
+  }
+  let presenter = RecordingViewController()
+  stub(router) { mock in
+    when(mock.clear()).thenDoNothing()
+    when(mock.nextView(for: any())).thenReturn(StubPresentedViewController(presenter: presenter))
+  }
+  let eudiRQESUi = EudiRQESUi(config: config, router: router)
+  try await eudiRQESUi.initiate(
+    on: UIViewController(),
+    fileUrl: TestConstants.mockDocumentData.uri
+  )
+  return presenter
 }

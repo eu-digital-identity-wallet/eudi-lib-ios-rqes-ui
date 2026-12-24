@@ -162,10 +162,12 @@ extension EudiRQESUi {
     await pause(animated: animated)
   }
   
-  /// Closes the screen of the SDK, together with a dialog or a share sheet that is open over it.
+  /// Closes the screen of the SDK, together with a dialog or a share sheet that is open over it. While
+  /// the screen is closing, a second call would close the screen of the host below it.
   @MainActor
   func pause(animated: Bool = true) async {
-    viewController?.presentingViewController?.dismiss(animated: animated)
+    guard let viewController, !viewController.isBeingDismissed else { return }
+    viewController.presentingViewController?.dismiss(animated: animated)
   }
   
   func updateQTSP(with qtsp: QTSPData? = nil) async {
@@ -256,6 +258,11 @@ extension EudiRQESUi {
     )
   }
   
+  /// Ignores a redirect again, because the browser did not open.
+  func stopWaitingForCallback() {
+    session = session.copy(isWaitingForCallback: false)
+  }
+
   func getRssps() throws -> [QTSPData] {
     return try Self.getConfig().rssps
   }
@@ -270,6 +277,11 @@ private extension EudiRQESUi {
     return config
   }
   
+  /// Presents the screen. If the SDK already has a screen open with `container`, that one shows the
+  /// new content, because UIKit does not open a second screen while the first one is opening, and
+  /// otherwise the user could not close the first one any more. A screen that the SDK has open
+  /// elsewhere, such as in another window, is closed. A screen of the SDK that is just closing cannot
+  /// present anything, so its presenter does it instead.
   @MainActor
   func launcSDK(
     on container: UIViewController,
@@ -277,6 +289,17 @@ private extension EudiRQESUi {
     animated: Bool
   ) throws {
     let viewController = try self.router.nextView(for: state)
+    var container = container
+    if let openScreen = self.viewController, let presenter = openScreen.presentingViewController {
+      if openScreen.isBeingDismissed {
+        container = container === openScreen ? presenter : container
+      } else if openScreen.isOpen(with: container) {
+        openScreen.show(only: viewController)
+        return
+      } else {
+        presenter.dismiss(animated: false)
+      }
+    }
     self.viewController = viewController
     container.present(viewController, animated: animated)
   }

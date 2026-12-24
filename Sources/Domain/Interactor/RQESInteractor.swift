@@ -27,6 +27,7 @@ protocol RQESInteractor: Sendable {
   func saveCertificate(_ certificate: CredentialInfo) async
   func openAuthrorizationURL() async throws -> URL
   func openCredentialAuthrorizationURL() async throws -> URL
+  func cancelAuthorization() async
 }
 
 final actor RQESInteractorImpl: RQESInteractor {
@@ -81,7 +82,7 @@ final actor RQESInteractorImpl: RQESInteractor {
       try await self.rqesUi.setRQESServiceCredentialAuthorized(authorized, sessionId: session.id)
     }
     guard let signedDocument = try await rqesController.signDocuments().first else {
-      return nil
+      throw EudiRQESUiError.unableToSignHashDocument
     }
     return try await self.rqesUi.keepSignedDocument(
       signedDocument,
@@ -136,12 +137,16 @@ final actor RQESInteractorImpl: RQESInteractor {
     }
   }
   
+  func cancelAuthorization() async {
+    await self.rqesUi.stopWaitingForCallback()
+  }
+
   /// Fetches the certificates of the user. The authorization is kept for the session, because the
-  /// QTSP accepts the authorization code only once: when the certificates cannot be fetched, the
-  /// user can try again with it.
+  /// QTSP accepts the authorization code only once: when the certificates cannot be fetched, or the
+  /// QTSP has none yet, the user can try again with it.
   func fetchCredentials() async throws -> Result<[CredentialInfo], any Error> {
     
-    if let credentials = await self.rqesUi.getCredentialInfo() {
+    if let credentials = await self.rqesUi.getCredentialInfo(), !credentials.isEmpty {
       return .success(credentials)
     }
     

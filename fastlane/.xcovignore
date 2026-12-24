@@ -21,7 +21,6 @@
 
 # Controller
 - LogController.swift
-- PreferencesController.swift
 - RQESController.swift
 
 # Extensions (trivial / SwiftUI-only; String+Extensions is intentionally measured)

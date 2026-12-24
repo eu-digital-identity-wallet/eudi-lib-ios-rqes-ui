@@ -49,11 +49,12 @@ public extension UIApplication {
 }
 
 extension UIApplication {
-  func openURLIfPossible(_ url: URL, onFailure: (() -> Void)? = nil) async {
+  /// Opens `url` in the app that handles it, such as the browser.
+  /// - Returns: Whether it opened.
+  func openURLIfPossible(_ url: URL) async -> Bool {
     guard canOpenURL(url) else {
-      onFailure?()
-      return
+      return false
     }
-    await open(url)
+    return await open(url)
   }
 }

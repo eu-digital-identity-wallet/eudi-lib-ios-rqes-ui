@@ -239,6 +239,39 @@ final class TestRQESInteractor: XCTestCase {
     verify(rqesController, times(2)).getCredentialsList()
   }
 
+  func testFetchCredentials_WhenTheQtspHadNoCertificate_ThenRetryAsksForThemAgain() async throws {
+    // Given
+    let mockAuthService = await TestConstants.getMockAuthorizedService()
+    let expectedCredentialInfo = try await TestConstants.getCredentialInfo()
+
+    stub(rqesController) { mock in
+      when(mock.authorizeService(any())).thenReturn(mockAuthService)
+      when(mock.getCredentialsList())
+        .thenReturn([])
+        .thenReturn([expectedCredentialInfo])
+    }
+
+    eudiRQESUi = await .init(
+      config: config,
+      router: MockRouterGraph(),
+      session: .init(code: "12345")
+    )
+
+    interactor = RQESInteractorImpl(
+      rqesUi: eudiRQESUi,
+      rqesController: rqesController
+    )
+
+    // When
+    let firstResult = try await interactor.fetchCredentials()
+    let secondResult = try await interactor.fetchCredentials()
+
+    // Then
+    XCTAssertEqual(try firstResult.get().count, 0)
+    XCTAssertEqual(try secondResult.get().count, 1)
+    verify(rqesController, times(1)).authorizeService(any())
+  }
+
   func testFetchCredentials_WhenTheAuthorizationFailed_ThenRetryAuthorizesAgain() async throws {
     // Given
     let mockAuthService = await TestConstants.getMockAuthorizedService()
@@ -320,6 +353,34 @@ final class TestRQESInteractor: XCTestCase {
     XCTAssertEqual(expected, stored)
   }
   
+  func testUpdateQtsp_WhenTheChoiceIsTakenBack_ThenTheSessionHasNone() async {
+    // Given
+    await interactor.updateQTSP(TestConstants.mockQtspData)
+
+    // When
+    await interactor.updateQTSP(nil)
+
+    // Then
+    let stored = await eudiRQESUi.getSessionData().qtsp
+    XCTAssertNil(stored)
+  }
+
+  func testCancelAuthorization_WhenItWaitsForTheBrowser_ThenALateRedirectIsIgnored() async throws {
+    // Given
+    let sessionId = await eudiRQESUi.getSessionData().id
+    try await eudiRQESUi.waitForCallback(
+      of: XCTUnwrap(URL(string: "https://example.com?state=own")),
+      sessionId: sessionId
+    )
+
+    // When
+    await interactor.cancelAuthorization()
+
+    // Then
+    let isWaitingForCallback = await eudiRQESUi.getSessionData().isWaitingForCallback
+    XCTAssertFalse(isWaitingForCallback)
+  }
+
   func testSaveCertificate_WhenValuePassed_ThenVerifyCachedCertificate() async throws {
     // Given
     let expected = try await TestConstants.getCredentialInfo()
@@ -470,7 +531,7 @@ final class TestRQESInteractor: XCTestCase {
     XCTAssertEqual(storedUrl, fileURL)
   }
   
-  func testSignDocument_WhenTheServiceReturnsNoDocument_ThenReturnsNil() async throws {
+  func testSignDocument_WhenTheServiceReturnsNoDocument_ThenThrowsError() async throws {
     // Given
     stub(rqesController) { mock in
       when(mock.authorizeCredential(any())).thenReturn(StubRQESServiceCredentialAuthorized())
@@ -489,10 +550,13 @@ final class TestRQESInteractor: XCTestCase {
     )
     
     // When
-    let result = try await interactor.signDocument()
-    
-    // Then
-    XCTAssertNil(result)
+    do {
+      let _ = try await interactor.signDocument()
+      XCTFail("Error should be thrown here")
+    } catch {
+      // Then
+      XCTAssertEqual(error.localizedDescription, EudiRQESUiError.unableToSignHashDocument.localizedDescription)
+    }
   }
   
   func testSignDocument_WhenTheSessionHasNoDocument_ThenThrowsErrorAndDoesNotSign() async {

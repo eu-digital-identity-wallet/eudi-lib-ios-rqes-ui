@@ -52,8 +52,15 @@ struct TestConstants {
     )
   }
   
-  static func getCredentialInfo() async throws -> CredentialsListResponse.CredentialInfo {
-    return try JSONDecoder().decode(CredentialsListResponse.CredentialInfo.self, from: Data(mockCredentialJson.utf8))
+  static func getCredentialInfo(
+    description: String? = nil
+  ) async throws -> CredentialsListResponse.CredentialInfo {
+    let descriptionJson = description.map { "\"\($0)\"" } ?? "null"
+    let json = mockCredentialJson.replacing(
+      "\"credentialID\":\"id\",",
+      with: "\"credentialID\":\"id\",\"description\":\(descriptionJson),"
+    )
+    return try JSONDecoder().decode(CredentialsListResponse.CredentialInfo.self, from: Data(json.utf8))
   }
 }
 

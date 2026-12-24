@@ -28,14 +28,18 @@ final class ServiceSelectionViewModel<Router: RouterGraph>: ViewModel<Router, Se
 
   @ObservationIgnored
   private let interactor: RQESInteractor
+  @ObservationIgnored
+  private let openUrl: @MainActor (URL) async -> Bool
 
   var selectedItem: QTSPData?
   
   init(
     router: Router,
-    interactor: RQESInteractor
+    interactor: RQESInteractor,
+    openUrl: @escaping @MainActor (URL) async -> Bool = UIApplication.shared.openURLIfPossible
   ) {
     self.interactor = interactor
+    self.openUrl = openUrl
     super.init(
       router: router,
       initialState: ServiceSelectionState(
@@ -58,8 +62,8 @@ final class ServiceSelectionViewModel<Router: RouterGraph>: ViewModel<Router, Se
         .copy(error: nil)
       }
     } else {
-      setErrorState(.genericErrorQtspNotFound) {
-        self.router.pop()
+      setErrorState(.genericErrorQtspNotFound) { [weak self] in
+        self?.router.pop()
       }
     }
   }
@@ -69,40 +73,56 @@ final class ServiceSelectionViewModel<Router: RouterGraph>: ViewModel<Router, Se
   }
   
   func openAuthorization() {
+    let selectedItem = selectedItem
+    setState {
+      $0.copy(isLoading: true).copy(error: nil)
+    }
     Task {
-      
-      setState {
-        $0.copy(isLoading: true).copy(error: nil)
-      }
-      
       do {
-        if let selectedItem {
-          try await interactor.createRQESService(selectedItem)
-        } else {
+        guard let selectedItem else {
           throw EudiRQESUiError.noRQESServiceProvided
         }
+        try await interactor.createRQESService(selectedItem)
         
         let authorizationUrl = try await interactor.openAuthrorizationURL()
         
         await interactor.updateQTSP(selectedItem)
         
-        self.onPause()
-        
-        await UIApplication.shared.openURLIfPossible(authorizationUrl) {
-          self.setErrorState(.unableToOpenBrowser) {
-            self.setState { $0.copy(error: nil) }
-          }
+        guard await openUrl(authorizationUrl) else {
+          await interactor.cancelAuthorization()
+          await interactor.updateQTSP(nil)
+          setBrowserErrorState()
+          return
         }
+
+        onPause()
       } catch {
-        setErrorState(.genericServiceErrorMessage) {
-          self.router.pop()
-        }
+        setServiceErrorState()
       }
     }
   }
   
+  private func retry() {
+    Task { await self.initiate() }
+  }
+
+  private func setBrowserErrorState() {
+    setErrorState(
+      .unableToOpenBrowser,
+      retryAction: { [weak self] in self?.openAuthorization() },
+      cancelAction: { [weak self] in self?.setState { $0.copy(error: nil) } }
+    )
+  }
+
+  private func setServiceErrorState() {
+    setErrorState(.genericServiceErrorMessage) { [weak self] in
+      self?.router.pop()
+    }
+  }
+
   private func setErrorState(
     _ desc: LocalizableKey,
+    retryAction: (() -> ())? = nil,
     cancelAction: @escaping () -> ()
   ) {
     setState {
@@ -112,7 +132,7 @@ final class ServiceSelectionViewModel<Router: RouterGraph>: ViewModel<Router, Se
           title: .genericErrorMessage,
           description: desc,
           cancelAction: cancelAction,
-          action: { Task { await self.initiate() } }
+          action: retryAction ?? { [weak self] in self?.retry() }
         )
       )
     }

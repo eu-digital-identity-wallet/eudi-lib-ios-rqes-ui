@@ -38,9 +38,11 @@ class ViewModel<Router: RouterGraph, UiState: ViewState> {
     self.viewState = reducer(viewState)
   }
   
+  /// Closes the screen once the browser is open. It covers the app, so there is no animation to see,
+  /// and the screen is gone when the user comes back.
   func onPause() {
     Task {
-      await EudiRQESUi.requireInstance().pause()
+      await EudiRQESUi.requireInstance().pause(animated: false)
     }
   }
   

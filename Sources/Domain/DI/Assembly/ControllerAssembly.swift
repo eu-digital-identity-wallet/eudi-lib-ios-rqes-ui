@@ -26,11 +26,6 @@ final class ControllerAssembly: Assembly {
     }
     .inObjectScope(ObjectScope.transient)
     
-    container.register(PreferencesController.self) { r in
-      PreferencesControllerImpl()
-    }
-    .inObjectScope(ObjectScope.transient)
-    
     container.register(RQESController.self) { r in
       RQESControllerImpl(
         rqesUi: EudiRQESUi.requireInstance(),
