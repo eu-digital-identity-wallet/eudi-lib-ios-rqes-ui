@@ -19,21 +19,21 @@ import MdocDataModel18013
 
 public protocol EudiRQESUiConfig: Sendable {
 
-  // Remote signing service provider list
+  /// Remote signing service provider list
   var rssps : [QTSPData] { get }
 
-  // Translations per locale (for example "de_AT") or language ("de")
+  /// Translations per locale (for example "de_AT") or language ("de")
   var translations: [String: [LocalizableKey: String]] { get }
 
-  // Set SDK Theme
+  /// Set SDK Theme
   var theme: ThemeProtocol { get }
 
-  // Prints the errors of the signing service to the console. They can contain the answer of the
-  // service, also a token, so keep it off in release builds.
+  /// Prints the errors of the signing service to the console. They can contain the answer of the
+  /// service, also a token, so keep it off in release builds.
   var printLogs: Bool { get }
 
-  // Receives one signing transaction entry per document for each signing attempt.
-  // Entries are stored or updated by `transactionIdentifier`. Logger errors do not affect signing.
+  /// Receives one signing transaction entry per document for each signing attempt.
+  /// Entries are stored or updated by `transactionIdentifier`. Logger errors do not affect signing.
   var transactionLogger: (any TransactionLogger)? { get }
 }
 

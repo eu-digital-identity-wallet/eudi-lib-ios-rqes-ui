@@ -260,9 +260,13 @@ them to `resume`, with the view controller that is on top. A signing has two suc
 the service authorization and one for the credential authorization.
 
 Any app or web page can open the callback link. While a signing is open, a callback that the SDK does
-not wait for, or whose `state` is not the one of the open authorization, changes nothing. Without a
-signing session, for example because iOS has closed your app while the user was in the browser,
-`resume` throws `EudiRQESUiError`, so catch it and tell the user to start the signing again.
+not wait for, or whose `state` is not the one of the open authorization, changes nothing.
+
+If the user declines at the QTSP, the link carries an `error` and no `code`. Do not forward it: the
+signing ends when the next one starts or when you call `reset()`.
+
+Without a signing session, for example because iOS has closed your app while the user was in the
+browser, `resume` throws `EudiRQESUiError`, so catch it and tell the user to start the signing again.
 
 ```swift
 import EudiRQESUi
