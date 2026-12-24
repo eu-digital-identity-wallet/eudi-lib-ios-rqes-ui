@@ -43,6 +43,7 @@ struct SelectionItemView: View {
           .resizable()
           .foregroundStyle(selectionItemData.leadingIconTint)
           .frame(width: 20, height: 20)
+          .accessibilityHidden(true)
       }
 
       VStack(alignment: .leading, spacing: SPACING_EXTRA_SMALL) {
@@ -80,6 +81,7 @@ struct SelectionItemView: View {
             .scaledToFit()
             .frame(width: 16, height: 16)
             .foregroundColor(selectionItemData.trailingIconTint)
+            .accessibilityHidden(true)
         }
       }
     }
@@ -91,6 +93,8 @@ struct SelectionItemView: View {
         selectionItemData.action?()
       }
     }
+    .accessibilityElement(children: .combine)
+    .accessibilityAddTraits(selectionItemData.enabled ? .isButton : [])
   }
 }
 

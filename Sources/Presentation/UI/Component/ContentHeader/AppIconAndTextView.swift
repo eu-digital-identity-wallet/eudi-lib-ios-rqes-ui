@@ -55,5 +55,6 @@ struct AppIconAndTextView: View {
         .frame(width: appIconAndTextData.appTextSize, height: appIconAndTextData.appTextSize)
     }
     .frame(maxWidth: .infinity, alignment: .center)
+    .accessibilityHidden(true)
   }
 }

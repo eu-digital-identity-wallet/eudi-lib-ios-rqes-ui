@@ -76,6 +76,7 @@ private func content(
       if selectedItem.wrappedValue == item {
         Image(systemName: "checkmark")
           .foregroundColor(EudiRQESUi.requireTheme().color.accent)
+          .accessibilityHidden(true)
       }
     }
     .listRowInsets(EdgeInsets())
@@ -87,6 +88,8 @@ private func content(
         selectedItem.wrappedValue = item
       }
     }
+    .accessibilityElement(children: .combine)
+    .accessibilityAddTraits(selectedItem.wrappedValue == item ? [.isButton, .isSelected] : .isButton)
   }
   .listStyle(.plain)
 }
