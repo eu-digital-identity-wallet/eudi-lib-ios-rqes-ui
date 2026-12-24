@@ -161,6 +161,7 @@ final class RouterGraphImpl: RouterGraph {
   }
   
   func pop() {
+    guard !path.isEmpty else { return }
     path.removeLast()
   }
   
