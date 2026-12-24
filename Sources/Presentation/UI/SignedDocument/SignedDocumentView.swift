@@ -30,7 +30,7 @@ struct SignedDocumentView<Router: RouterGraph>: View {
   var body: some View {
     ContentScreenView(
       spacing: SPACING_LARGE_MEDIUM,
-      title: .dataShared,
+      title: viewModel.title,
       errorConfig: viewModel.viewState.error,
       isLoading: viewModel.viewState.isLoading,
       toolbarContent: ToolBarContent(

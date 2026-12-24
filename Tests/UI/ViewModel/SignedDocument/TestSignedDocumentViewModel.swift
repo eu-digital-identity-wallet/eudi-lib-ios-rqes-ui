@@ -69,6 +69,7 @@ final class TestSignedDocumentViewModel: XCTestCase {
     XCTAssertNotNil(state.error)
     XCTAssertEqual(state.error?.title, .genericErrorMessage)
     XCTAssertEqual(state.error?.description, .genericServiceErrorMessage)
+    XCTAssertEqual(viewModel.title, .signDocument)
 
     verify(interactor, never()).getSession()
   }
@@ -166,6 +167,16 @@ final class TestSignedDocumentViewModel: XCTestCase {
       Image(.eudiTextLogo)
     )
     XCTAssertTrue(state.isInitialized)
+    XCTAssertEqual(viewModel.title, .documentSigned)
+  }
+
+  func testTitle_WhenTheSigningIsRunning_ThenDoesNotSayItIsSigned() {
+    // When
+    let title = viewModel.title
+
+    // Then
+    XCTAssertTrue(viewModel.viewState.isLoading)
+    XCTAssertEqual(title, .signDocument)
   }
 
   func testErrorAction_WhenInvoked_ThenRetriesAndRecoversState() async {

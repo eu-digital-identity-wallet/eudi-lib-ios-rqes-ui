@@ -35,6 +35,10 @@ final class SignedDocumentViewModel<Router: RouterGraph>: ViewModel<Router, Sign
   private let interactor: RQESInteractor
 
   var pdfURL: URL?
+
+  var title: LocalizableKey {
+    viewState.isInitialized ? .documentSigned : .signDocument
+  }
   
   init(
     router: Router,
