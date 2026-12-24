@@ -385,6 +385,218 @@ final class TestEudiRQESUi: XCTestCase {
     XCTAssertNil(authService)
   }
 
+  /// 1. A signing is open, for example because the user tapped the button of the host twice.
+  /// 2. The host starts another one, over the screen of the SDK or over its own.
+  ///
+  /// Expected result:
+  /// The open screen shows the new signing, and closes at the end.
+  @MainActor
+  func testInitiate_WhenTheScreenOfAnEarlierSigningIsOpen_ThenItShowsTheNewOne() async throws {
+
+    // Given
+    let presenter = RecordingViewController()
+    let openScreen = StubPresentedViewController(presenter: presenter)
+    let newScreen = UIViewController()
+    stub(router) { mock in
+      when(mock.clear()).thenDoNothing()
+      when(mock.nextView(for: any())).thenReturn(openScreen, newScreen)
+    }
+    openScreen.embed(UIViewController())
+    try await eudiRQESUi.initiate(
+      on: presenter,
+      fileUrl: TestConstants.mockDocumentData.uri
+    )
+
+    // When
+    try await eudiRQESUi.initiate(
+      on: openScreen,
+      fileUrl: TestConstants.mockDocumentData.uri
+    )
+
+    // Then
+    XCTAssertEqual(openScreen.children, [newScreen])
+    XCTAssertEqual(openScreen.view.subviews, [newScreen.view])
+    XCTAssertEqual(presenter.presentedScreens, [openScreen])
+    XCTAssertEqual(presenter.dismissCount, 0)
+
+    // When
+    await eudiRQESUi.reset()
+
+    // Then
+    XCTAssertEqual(presenter.dismissCount, 1)
+  }
+
+  @MainActor
+  func testInitiate_WhenTheScreenOfAnEarlierSigningIsClosed_ThenPresentsTheNewOne() async throws {
+
+    // Given
+    let presenter = RecordingViewController()
+    let closedScreen = StubPresentedViewController(presenter: presenter)
+    let newScreen = UIViewController()
+    stub(router) { mock in
+      when(mock.clear()).thenDoNothing()
+      when(mock.nextView(for: any())).thenReturn(closedScreen, newScreen)
+    }
+    try await eudiRQESUi.initiate(
+      on: presenter,
+      fileUrl: TestConstants.mockDocumentData.uri
+    )
+    await eudiRQESUi.reset()
+
+    // When
+    try await eudiRQESUi.initiate(
+      on: presenter,
+      fileUrl: TestConstants.mockDocumentData.uri
+    )
+
+    // Then
+    XCTAssertTrue(closedScreen.children.isEmpty)
+    XCTAssertEqual(presenter.presentedScreens, [closedScreen, newScreen])
+  }
+
+  /// 1. A signing is open, and the host replaces its screens or uses another window.
+  /// 2. The host starts a signing there.
+  ///
+  /// Expected result:
+  /// The new signing opens where the host asked for it, and the earlier screen closes.
+  @MainActor
+  func testInitiate_WhenTheOpenScreenIsElsewhere_ThenClosesItAndPresentsTheNewOne() async throws {
+
+    // Given
+    let earlierPresenter = RecordingViewController()
+    let presenter = RecordingViewController()
+    let earlierScreen = StubPresentedViewController(presenter: earlierPresenter)
+    let newScreen = UIViewController()
+    stub(router) { mock in
+      when(mock.clear()).thenDoNothing()
+      when(mock.nextView(for: any())).thenReturn(earlierScreen, newScreen)
+    }
+    try await eudiRQESUi.initiate(
+      on: earlierPresenter,
+      fileUrl: TestConstants.mockDocumentData.uri
+    )
+
+    // When
+    try await eudiRQESUi.initiate(
+      on: presenter,
+      fileUrl: TestConstants.mockDocumentData.uri
+    )
+
+    // Then
+    XCTAssertEqual(earlierPresenter.dismissCount, 1)
+    XCTAssertTrue(earlierScreen.children.isEmpty)
+    XCTAssertEqual(presenter.presentedScreens, [newScreen])
+  }
+
+  @MainActor
+  func testInitiate_WhenTheGivenScreenIsClosing_ThenItsPresenterPresentsTheNewOne() async throws {
+
+    // Given
+    let presenter = RecordingViewController()
+    let closingScreen = StubPresentedViewController(presenter: presenter)
+    let newScreen = UIViewController()
+    stub(router) { mock in
+      when(mock.clear()).thenDoNothing()
+      when(mock.nextView(for: any())).thenReturn(closingScreen, newScreen)
+    }
+    try await eudiRQESUi.initiate(
+      on: presenter,
+      fileUrl: TestConstants.mockDocumentData.uri
+    )
+    closingScreen.isClosing = true
+
+    // When
+    try await eudiRQESUi.initiate(
+      on: closingScreen,
+      fileUrl: TestConstants.mockDocumentData.uri
+    )
+
+    // Then
+    XCTAssertTrue(closingScreen.children.isEmpty)
+    XCTAssertEqual(presenter.presentedScreens, [closingScreen, newScreen])
+    XCTAssertEqual(presenter.dismissCount, 0)
+  }
+
+  @MainActor
+  func testInitiate_WhenAnotherScreenIsClosing_ThenPresentsOnTheGivenOne() async throws {
+
+    // Given
+    let earlierPresenter = RecordingViewController()
+    let presenter = RecordingViewController()
+    let closingScreen = StubPresentedViewController(presenter: earlierPresenter)
+    let newScreen = UIViewController()
+    stub(router) { mock in
+      when(mock.clear()).thenDoNothing()
+      when(mock.nextView(for: any())).thenReturn(closingScreen, newScreen)
+    }
+    try await eudiRQESUi.initiate(
+      on: earlierPresenter,
+      fileUrl: TestConstants.mockDocumentData.uri
+    )
+    closingScreen.isClosing = true
+
+    // When
+    try await eudiRQESUi.initiate(
+      on: presenter,
+      fileUrl: TestConstants.mockDocumentData.uri
+    )
+
+    // Then
+    XCTAssertEqual(earlierPresenter.presentedScreens, [closingScreen])
+    XCTAssertEqual(presenter.presentedScreens, [newScreen])
+  }
+
+  @MainActor
+  func testIsOpen_WhenAnotherScreenIsOpen_ThenReturnsFalse() {
+
+    // Given
+    let presenter = RecordingViewController()
+    let otherScreen = StubPresentedViewController(presenter: presenter)
+    let screen = UIViewController()
+    presenter.present(otherScreen, animated: false)
+
+    // When
+    let isOpen = screen.isOpen(with: otherScreen)
+
+    // Then
+    XCTAssertFalse(isOpen)
+    XCTAssertTrue(otherScreen.isOpen(with: presenter))
+  }
+
+  @MainActor
+  func testShow_WhenADialogIsOpen_ThenClosesIt() {
+
+    // Given
+    let screen = RecordingViewController()
+    let newContent = UIViewController()
+    screen.present(StubPresentedViewController(presenter: screen), animated: false)
+
+    // When
+    screen.show(only: newContent)
+
+    // Then
+    XCTAssertEqual(screen.dismissCount, 1)
+    XCTAssertEqual(screen.children, [newContent])
+  }
+
+  @MainActor
+  func testShow_WhenADialogIsClosing_ThenTheScreenStaysOpen() {
+
+    // Given
+    let screen = RecordingViewController()
+    let dialog = StubPresentedViewController(presenter: screen)
+    let newContent = UIViewController()
+    screen.present(dialog, animated: false)
+    dialog.isClosing = true
+
+    // When
+    screen.show(only: newContent)
+
+    // Then
+    XCTAssertEqual(screen.dismissCount, 0)
+    XCTAssertEqual(screen.children, [newContent])
+  }
+
   @MainActor
   func testReset_WhenTheScreenIsOpen_ThenItsPresenterClosesIt() async throws {
 

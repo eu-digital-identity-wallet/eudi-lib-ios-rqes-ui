@@ -19,9 +19,14 @@ import UIKit
 final class StubPresentedViewController: UIViewController {
 
   private let presenter: RecordingViewController
+  var isClosing = false
 
   override var presentingViewController: UIViewController? {
     presenter.isPresenting ? presenter : nil
+  }
+
+  override var isBeingDismissed: Bool {
+    isClosing
   }
 
   init(presenter: RecordingViewController) {

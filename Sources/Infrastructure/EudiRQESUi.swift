@@ -275,6 +275,11 @@ private extension EudiRQESUi {
     return config
   }
   
+  /// Presents the screen. If the SDK already has a screen open with `container`, that one shows the
+  /// new content, because UIKit does not open a second screen while the first one is opening, and
+  /// otherwise the user could not close the first one any more. A screen that the SDK has open
+  /// elsewhere, such as in another window, is closed. A screen of the SDK that is just closing cannot
+  /// present anything, so its presenter does it instead.
   @MainActor
   func launcSDK(
     on container: UIViewController,
@@ -282,6 +287,17 @@ private extension EudiRQESUi {
     animated: Bool
   ) throws {
     let viewController = try self.router.nextView(for: state)
+    var container = container
+    if let openScreen = self.viewController, let presenter = openScreen.presentingViewController {
+      if openScreen.isBeingDismissed {
+        container = container === openScreen ? presenter : container
+      } else if openScreen.isOpen(with: container) {
+        openScreen.show(only: viewController)
+        return
+      } else {
+        presenter.dismiss(animated: false)
+      }
+    }
     self.viewController = viewController
     container.present(viewController, animated: animated)
   }

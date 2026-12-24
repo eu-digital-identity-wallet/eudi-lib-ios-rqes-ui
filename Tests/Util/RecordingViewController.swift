@@ -21,6 +21,11 @@ final class RecordingViewController: UIViewController {
   private let isDismissalIgnored: Bool
   private(set) var dismissCount = 0
   private(set) var isPresenting = true
+  private(set) var presentedScreens = [UIViewController]()
+
+  override var presentedViewController: UIViewController? {
+    isPresenting ? presentedScreens.last : nil
+  }
 
   init(isDismissalIgnored: Bool = false) {
     self.isDismissalIgnored = isDismissalIgnored
@@ -29,6 +34,15 @@ final class RecordingViewController: UIViewController {
 
   required init?(coder: NSCoder) {
     fatalError("init(coder:) has not been implemented")
+  }
+
+  override func present(
+    _ viewControllerToPresent: UIViewController,
+    animated flag: Bool,
+    completion: (() -> Void)? = nil
+  ) {
+    presentedScreens.append(viewControllerToPresent)
+    isPresenting = true
   }
 
   override func dismiss(animated flag: Bool, completion: (() -> Void)? = nil) {

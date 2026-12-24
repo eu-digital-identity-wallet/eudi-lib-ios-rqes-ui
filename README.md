@@ -329,7 +329,10 @@ file in its place until then. For a file outside your app, for example from
 `startAccessingSecurityScopedResource()` gives you.
 
 The SDK presents its screens over your view controller and drives the flow until either the success
-screen completes or the user cancels.
+screen completes or the user cancels. There is one signing at a time: if the screen of an earlier one
+is still open, it shows the new document instead, and a dialog or a screen of your app that lies over
+it is closed. If the earlier screen is open in another window, it is closed, and the new one opens over
+your view controller.
 
 ### 6. Ending a session
 
