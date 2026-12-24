@@ -46,6 +46,7 @@ public enum LocalizableKey: Sendable, Equatable, Hashable {
   case genericErrorDescription
   case genericErrorDocumentNotFound
   case genericErrorQtspNotFound
+  case genericErrorCertificatesNotFound
   case sharingDocument
   case closeSharingDocument
   case doneButton
@@ -85,6 +86,7 @@ public enum LocalizableKey: Sendable, Equatable, Hashable {
     case .genericErrorDescription: "If the issue persists, please contact customer support"
     case .genericErrorDocumentNotFound: "No Document data found"
     case .genericErrorQtspNotFound: "No selected QTSP found"
+    case .genericErrorCertificatesNotFound: "No certificates found"
     case .sharingDocument: "Sharing document"
     case .closeSharingDocument: "Closing will redirect you back to the dashboard without saving or sharing the document."
     case .doneButton: "Done"

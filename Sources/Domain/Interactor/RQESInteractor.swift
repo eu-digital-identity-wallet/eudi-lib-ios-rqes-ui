@@ -137,8 +137,8 @@ final actor RQESInteractorImpl: RQESInteractor {
   }
   
   /// Fetches the certificates of the user. The authorization is kept for the session, because the
-  /// QTSP accepts the authorization code only once: when the certificates cannot be fetched, the
-  /// user can try again with it.
+  /// QTSP accepts the authorization code only once: when the certificates cannot be fetched, or the
+  /// QTSP has none yet, the user can try again with it.
   func fetchCredentials() async throws -> Result<[CredentialInfo], any Error> {
     
     if let credentials = await self.rqesUi.getCredentialInfo() {
@@ -153,7 +153,9 @@ final actor RQESInteractorImpl: RQESInteractor {
           try await self.rqesUi.setRQESServiceAuthorized(rQESServiceAuthorized, sessionId: session.id)
         }
         let credentials = try await rqesController.getCredentialsList()
-        try await self.rqesUi.updateCredentialInfo(with: credentials, sessionId: session.id)
+        if !credentials.isEmpty {
+          try await self.rqesUi.updateCredentialInfo(with: credentials, sessionId: session.id)
+        }
         return .success(credentials)
       } catch {
         return .failure(error)

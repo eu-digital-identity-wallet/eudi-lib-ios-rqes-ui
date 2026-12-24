@@ -239,6 +239,39 @@ final class TestRQESInteractor: XCTestCase {
     verify(rqesController, times(2)).getCredentialsList()
   }
 
+  func testFetchCredentials_WhenTheQtspHadNoCertificate_ThenRetryAsksForThemAgain() async throws {
+    // Given
+    let mockAuthService = await TestConstants.getMockAuthorizedService()
+    let expectedCredentialInfo = try await TestConstants.getCredentialInfo()
+
+    stub(rqesController) { mock in
+      when(mock.authorizeService(any())).thenReturn(mockAuthService)
+      when(mock.getCredentialsList())
+        .thenReturn([])
+        .thenReturn([expectedCredentialInfo])
+    }
+
+    eudiRQESUi = await .init(
+      config: config,
+      router: MockRouterGraph(),
+      session: .init(code: "12345")
+    )
+
+    interactor = RQESInteractorImpl(
+      rqesUi: eudiRQESUi,
+      rqesController: rqesController
+    )
+
+    // When
+    let firstResult = try await interactor.fetchCredentials()
+    let secondResult = try await interactor.fetchCredentials()
+
+    // Then
+    XCTAssertEqual(try firstResult.get().count, 0)
+    XCTAssertEqual(try secondResult.get().count, 1)
+    verify(rqesController, times(1)).authorizeService(any())
+  }
+
   func testFetchCredentials_WhenTheAuthorizationFailed_ThenRetryAuthorizesAgain() async throws {
     // Given
     let mockAuthService = await TestConstants.getMockAuthorizedService()

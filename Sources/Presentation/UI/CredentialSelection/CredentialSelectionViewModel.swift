@@ -108,6 +108,10 @@ final class CredentialSelectionViewModel<Router: RouterGraph>: ViewModel<Router,
     do {
       let credentials = try await interactor.fetchCredentials()
       switch credentials {
+      case .success(let credentials) where credentials.isEmpty:
+        setErrorState(.genericErrorCertificatesNotFound) {
+          self.router.pop()
+        }
       case .success(let credentials):
         setState {
           $0.copy(

@@ -61,6 +61,31 @@ final class TestCredentialSelectionViewModel: XCTestCase {
     XCTAssertNil(state.error)
   }
 
+  func testInitiate_WhenTheQtspHasNoCertificate_ThenSaysSoAndCancelLeaves() async {
+    // Given
+    stub(interactor) { stub in
+      when(stub.fetchCredentials()).thenReturn(.success([]))
+    }
+    stub(router) { mock in
+      when(mock.pop()).thenDoNothing()
+    }
+
+    // When
+    await viewModel.initiate()
+
+    // Then
+    let state = viewModel.viewState
+    XCTAssertFalse(state.isLoading)
+    XCTAssertEqual(state.error?.title, .genericErrorMessage)
+    XCTAssertEqual(state.error?.description, .genericErrorCertificatesNotFound)
+
+    // When
+    state.error?.cancelAction?()
+
+    // Then
+    verify(router).pop()
+  }
+
   func testInitiate_WhenFetchCredentialsFailure_ThenSetErrorState() async {
     // Given
     let error = EudiRQESUiError.unableToFetchCredentials
