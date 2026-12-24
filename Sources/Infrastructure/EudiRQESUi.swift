@@ -256,6 +256,11 @@ extension EudiRQESUi {
     )
   }
   
+  /// Ignores a redirect again, because the browser did not open.
+  func stopWaitingForCallback() {
+    session = session.copy(isWaitingForCallback: false)
+  }
+
   func getRssps() throws -> [QTSPData] {
     return try Self.getConfig().rssps
   }

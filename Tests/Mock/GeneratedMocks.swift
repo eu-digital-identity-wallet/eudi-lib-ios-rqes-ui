@@ -1183,6 +1183,16 @@ class MockRQESInteractor: RQESInteractor, Cuckoo.ProtocolMock, @unchecked Sendab
         )
     }
 
+    func cancelAuthorization() async {
+        return await cuckoo_manager.call(
+            "cancelAuthorization() async",
+            parameters: (),
+            escapingParameters: (),
+            superclassCall: Cuckoo.MockManager.crashOnProtocolSuperclassCall(),
+            defaultCall: await __defaultImplStub!.cancelAuthorization()
+        )
+    }
+
     struct __StubbingProxy_RQESInteractor: Cuckoo.StubbingProxy {
         private let cuckoo_manager: Cuckoo.MockManager
     
@@ -1258,6 +1268,14 @@ class MockRQESInteractor: RQESInteractor, Cuckoo.ProtocolMock, @unchecked Sendab
             let matchers: [Cuckoo.ParameterMatcher<Void>] = []
             return .init(stub: cuckoo_manager.createStub(for: MockRQESInteractor.self,
                 method: "openCredentialAuthrorizationURL() async throws -> URL",
+                parameterMatchers: matchers
+            ))
+        }
+        
+        func cancelAuthorization() -> Cuckoo.ProtocolStubNoReturnFunction<()> {
+            let matchers: [Cuckoo.ParameterMatcher<Void>] = []
+            return .init(stub: cuckoo_manager.createStub(for: MockRQESInteractor.self,
+                method: "cancelAuthorization() async",
                 parameterMatchers: matchers
             ))
         }
@@ -1381,6 +1399,18 @@ class MockRQESInteractor: RQESInteractor, Cuckoo.ProtocolMock, @unchecked Sendab
                 sourceLocation: sourceLocation
             )
         }
+        
+        
+        @discardableResult
+        func cancelAuthorization() -> Cuckoo.__DoNotUse<(), Void> {
+            let matchers: [Cuckoo.ParameterMatcher<Void>] = []
+            return cuckoo_manager.verify(
+                "cancelAuthorization() async",
+                callMatcher: callMatcher,
+                parameterMatchers: matchers,
+                sourceLocation: sourceLocation
+            )
+        }
     }
 }
 
@@ -1422,6 +1452,10 @@ class RQESInteractorStub:RQESInteractor, @unchecked Sendable {
     
     func openCredentialAuthrorizationURL() async throws -> URL {
         return DefaultValueRegistry.defaultValue(for: (URL).self)
+    }
+    
+    func cancelAuthorization() async {
+        return DefaultValueRegistry.defaultValue(for: (Void).self)
     }
 }
 

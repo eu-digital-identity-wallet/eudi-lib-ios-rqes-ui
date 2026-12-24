@@ -353,6 +353,34 @@ final class TestRQESInteractor: XCTestCase {
     XCTAssertEqual(expected, stored)
   }
   
+  func testUpdateQtsp_WhenTheChoiceIsTakenBack_ThenTheSessionHasNone() async {
+    // Given
+    await interactor.updateQTSP(TestConstants.mockQtspData)
+
+    // When
+    await interactor.updateQTSP(nil)
+
+    // Then
+    let stored = await eudiRQESUi.getSessionData().qtsp
+    XCTAssertNil(stored)
+  }
+
+  func testCancelAuthorization_WhenItWaitsForTheBrowser_ThenALateRedirectIsIgnored() async throws {
+    // Given
+    let sessionId = await eudiRQESUi.getSessionData().id
+    try await eudiRQESUi.waitForCallback(
+      of: XCTUnwrap(URL(string: "https://example.com?state=own")),
+      sessionId: sessionId
+    )
+
+    // When
+    await interactor.cancelAuthorization()
+
+    // Then
+    let isWaitingForCallback = await eudiRQESUi.getSessionData().isWaitingForCallback
+    XCTAssertFalse(isWaitingForCallback)
+  }
+
   func testSaveCertificate_WhenValuePassed_ThenVerifyCachedCertificate() async throws {
     // Given
     let expected = try await TestConstants.getCredentialInfo()

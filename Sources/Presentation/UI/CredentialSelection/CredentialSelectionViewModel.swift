@@ -31,15 +31,19 @@ final class CredentialSelectionViewModel<Router: RouterGraph>: ViewModel<Router,
 
   @ObservationIgnored
   private let interactor: RQESInteractor
+  @ObservationIgnored
+  private let openUrl: @MainActor (URL) async -> Bool
   
   var document: DocumentData?
   var qtspName: String?
   
   init(
     router: Router,
-    interactor: RQESInteractor
+    interactor: RQESInteractor,
+    openUrl: @escaping @MainActor (URL) async -> Bool = UIApplication.shared.openURLIfPossible
   ) {
     self.interactor = interactor
+    self.openUrl = openUrl
     super.init(
       router: router,
       initialState: CredentialSelectionState(
@@ -89,13 +93,16 @@ final class CredentialSelectionViewModel<Router: RouterGraph>: ViewModel<Router,
       do {
         
         let authorizationUrl = try await interactor.openCredentialAuthrorizationURL()
-        self.onPause()
         
-        await UIApplication.shared.openURLIfPossible(authorizationUrl) {
-          self.setErrorState(.unableToOpenBrowser) {
+        guard await openUrl(authorizationUrl) else {
+          await interactor.cancelAuthorization()
+          setErrorState(.unableToOpenBrowser, retryAction: openAuthorization) {
             self.setState { $0.copy(error: nil) }
           }
+          return
         }
+
+        onPause()
       } catch {
         self.setErrorState(.genericServiceErrorMessage) {
           self.setState { $0.copy(error: nil) }
@@ -131,6 +138,7 @@ final class CredentialSelectionViewModel<Router: RouterGraph>: ViewModel<Router,
   
   private func setErrorState(
     _ desc: LocalizableKey,
+    retryAction: (() -> ())? = nil,
     cancelAction: @escaping () -> ()
   ) {
     setState {
@@ -140,7 +148,7 @@ final class CredentialSelectionViewModel<Router: RouterGraph>: ViewModel<Router,
           title: .genericErrorMessage,
           description: desc,
           cancelAction: cancelAction,
-          action: retry
+          action: retryAction ?? retry
         )
       )
     }

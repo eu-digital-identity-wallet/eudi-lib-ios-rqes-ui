@@ -233,20 +233,39 @@ final class TestCredentialSelectionViewModel: XCTestCase {
     XCTAssertFalse(viewModel.viewState.isLoading)
   }
 
-  /// Initializes EudiRQESUi for onPause's requireInstance.
-  func testNextStep_WhenURLNotOpenable_ThenSetsUnableToOpenBrowserAndCancelActionClearsError() async {
+  func testNextStep_WhenTheBrowserOpens_ThenTheScreenClosesAfterwards() async throws {
     // Given
-    let bootConfig = MockEudiRQESUiConfig()
-    stub(bootConfig) { mock in
-      when(mock.theme.get).thenReturn(AppTheme())
+    let presenter = try await presentScreen(with: router)
+    let authorizationUrl = try XCTUnwrap(URL(string: "https://test"))
+    var openedUrl: URL?
+    var dismissCountWhileOpening: Int?
+    viewModel = CredentialSelectionViewModel(router: router, interactor: interactor) { url in
+      openedUrl = url
+      dismissCountWhileOpening = presenter.dismissCount
+      return true
     }
-    _ = EudiRQESUi(config: bootConfig, router: router)
+    stubAuthorization(url: authorizationUrl)
 
-    let unopenableURL = URL(string: "rqes-x-test-unknown://example.com")!
+    // When
+    viewModel.nextStep()
+    await waitUntil { presenter.dismissCount > 0 }
 
-    stub(interactor) { stub in
-      when(stub.openCredentialAuthrorizationURL()).thenReturn(unopenableURL)
-    }
+    // Then
+    XCTAssertEqual(openedUrl, authorizationUrl)
+    XCTAssertEqual(dismissCountWhileOpening, 0)
+    XCTAssertEqual(presenter.dismissCount, 1)
+    XCTAssertNil(viewModel.viewState.error)
+    verify(interactor, never()).cancelAuthorization()
+  }
+
+  /// The screen of the SDK is open and the authorization page has a link that no app opens.
+  ///
+  /// Expected result:
+  /// The screen stays open and shows the error, and cancelling the error clears it.
+  func testNextStep_WhenTheBrowserCannotOpen_ThenTheScreenStaysAndShowsTheError() async throws {
+    // Given
+    let presenter = try await presentScreen(with: router)
+    try stubAuthorization(url: XCTUnwrap(URL(string: "rqes-x-test-unknown://example.com")))
 
     // When
     viewModel.nextStep()
@@ -254,14 +273,35 @@ final class TestCredentialSelectionViewModel: XCTestCase {
 
     // Then
     XCTAssertEqual(viewModel.viewState.error?.description, .unableToOpenBrowser)
+    XCTAssertFalse(viewModel.viewState.isLoading)
+    XCTAssertEqual(presenter.dismissCount, 0)
+    verify(interactor).cancelAuthorization()
 
-    guard let cancelAction = viewModel.viewState.error?.cancelAction else {
-      XCTFail("cancelAction should not be nil")
-      return
+    // When
+    viewModel.viewState.error?.cancelAction?()
+
+    // Then
+    XCTAssertNil(viewModel.viewState.error)
+  }
+
+  func testErrorAction_WhenTheBrowserCouldNotOpen_ThenItIsOpenedAgain() async throws {
+    // Given
+    let presenter = try await presentScreen(with: router)
+    var results = [false, true]
+    viewModel = CredentialSelectionViewModel(router: router, interactor: interactor) { _ in
+      results.removeFirst()
     }
-    cancelAction()
+    try stubAuthorization(url: XCTUnwrap(URL(string: "https://test")))
+    viewModel.nextStep()
+    await waitUntil { self.viewModel.viewState.error != nil }
 
-    await waitUntil { self.viewModel.viewState.error == nil }
+    // When
+    viewModel.viewState.error?.action?()
+    await waitUntil { presenter.dismissCount > 0 }
+
+    // Then
+    XCTAssertTrue(results.isEmpty)
+    XCTAssertEqual(presenter.dismissCount, 1)
     XCTAssertNil(viewModel.viewState.error)
   }
 
@@ -312,5 +352,15 @@ final class TestCredentialSelectionViewModel: XCTestCase {
     XCTAssertFalse(lastState.isLoading)
     XCTAssertEqual(lastState.credentials.count, expectedCredentials.count)
     XCTAssertEqual(lastState.credentialInfos.count, expectedCredentials.count)
+  }
+}
+
+@MainActor
+private extension TestCredentialSelectionViewModel {
+  func stubAuthorization(url: URL) {
+    stub(interactor) { stub in
+      when(stub.openCredentialAuthrorizationURL()).thenReturn(url)
+      when(stub.cancelAuthorization()).thenDoNothing()
+    }
   }
 }

@@ -28,14 +28,18 @@ final class ServiceSelectionViewModel<Router: RouterGraph>: ViewModel<Router, Se
 
   @ObservationIgnored
   private let interactor: RQESInteractor
+  @ObservationIgnored
+  private let openUrl: @MainActor (URL) async -> Bool
 
   var selectedItem: QTSPData?
   
   init(
     router: Router,
-    interactor: RQESInteractor
+    interactor: RQESInteractor,
+    openUrl: @escaping @MainActor (URL) async -> Bool = UIApplication.shared.openURLIfPossible
   ) {
     self.interactor = interactor
+    self.openUrl = openUrl
     super.init(
       router: router,
       initialState: ServiceSelectionState(
@@ -69,12 +73,10 @@ final class ServiceSelectionViewModel<Router: RouterGraph>: ViewModel<Router, Se
   }
   
   func openAuthorization() {
+    setState {
+      $0.copy(isLoading: true).copy(error: nil)
+    }
     Task {
-      
-      setState {
-        $0.copy(isLoading: true).copy(error: nil)
-      }
-      
       do {
         if let selectedItem {
           try await interactor.createRQESService(selectedItem)
@@ -86,13 +88,16 @@ final class ServiceSelectionViewModel<Router: RouterGraph>: ViewModel<Router, Se
         
         await interactor.updateQTSP(selectedItem)
         
-        self.onPause()
-        
-        await UIApplication.shared.openURLIfPossible(authorizationUrl) {
-          self.setErrorState(.unableToOpenBrowser) {
+        guard await openUrl(authorizationUrl) else {
+          await interactor.cancelAuthorization()
+          await interactor.updateQTSP(nil)
+          setErrorState(.unableToOpenBrowser, retryAction: openAuthorization) {
             self.setState { $0.copy(error: nil) }
           }
+          return
         }
+
+        onPause()
       } catch {
         setErrorState(.genericServiceErrorMessage) {
           self.router.pop()
@@ -101,8 +106,13 @@ final class ServiceSelectionViewModel<Router: RouterGraph>: ViewModel<Router, Se
     }
   }
   
+  private func retry() {
+    Task { await self.initiate() }
+  }
+
   private func setErrorState(
     _ desc: LocalizableKey,
+    retryAction: (() -> ())? = nil,
     cancelAction: @escaping () -> ()
   ) {
     setState {
@@ -112,7 +122,7 @@ final class ServiceSelectionViewModel<Router: RouterGraph>: ViewModel<Router, Se
           title: .genericErrorMessage,
           description: desc,
           cancelAction: cancelAction,
-          action: { Task { await self.initiate() } }
+          action: retryAction ?? retry
         )
       )
     }
