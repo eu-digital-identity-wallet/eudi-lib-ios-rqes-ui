@@ -101,6 +101,22 @@ final class TestDocumentSelectionViewModel: XCTestCase {
     XCTAssertNil(state.certificateSelection?.mainText)
   }
 
+  func testInitiate_WhenTheScreenIsGone_ThenTheViewModelIsReleased() async {
+    // Given
+    stub(interactor) { mock in
+      when(mock.getSession()).thenReturn(SessionData(document: TestConstants.mockDocumentData))
+    }
+    await viewModel.initiate()
+    weak var releasedViewModel: DocumentSelectionViewModel<MockRouterGraph>?
+    releasedViewModel = viewModel
+
+    // When
+    viewModel = nil
+
+    // Then
+    XCTAssertNil(releasedViewModel)
+  }
+
   func testInitiate_WhenGetSessionReturnSessionData_ThenVerifyViewDocumentCalled() async {
     // Given
     let expectedSession: SessionData = .init(

@@ -62,8 +62,8 @@ final class ServiceSelectionViewModel<Router: RouterGraph>: ViewModel<Router, Se
         .copy(error: nil)
       }
     } else {
-      setErrorState(.genericErrorQtspNotFound) {
-        self.router.pop()
+      setErrorState(.genericErrorQtspNotFound) { [weak self] in
+        self?.router.pop()
       }
     }
   }
@@ -91,23 +91,33 @@ final class ServiceSelectionViewModel<Router: RouterGraph>: ViewModel<Router, Se
         guard await openUrl(authorizationUrl) else {
           await interactor.cancelAuthorization()
           await interactor.updateQTSP(nil)
-          setErrorState(.unableToOpenBrowser, retryAction: openAuthorization) {
-            self.setState { $0.copy(error: nil) }
-          }
+          setBrowserErrorState()
           return
         }
 
         onPause()
       } catch {
-        setErrorState(.genericServiceErrorMessage) {
-          self.router.pop()
-        }
+        setServiceErrorState()
       }
     }
   }
   
   private func retry() {
     Task { await self.initiate() }
+  }
+
+  private func setBrowserErrorState() {
+    setErrorState(
+      .unableToOpenBrowser,
+      retryAction: { [weak self] in self?.openAuthorization() },
+      cancelAction: { [weak self] in self?.setState { $0.copy(error: nil) } }
+    )
+  }
+
+  private func setServiceErrorState() {
+    setErrorState(.genericServiceErrorMessage) { [weak self] in
+      self?.router.pop()
+    }
   }
 
   private func setErrorState(
@@ -122,7 +132,7 @@ final class ServiceSelectionViewModel<Router: RouterGraph>: ViewModel<Router, Se
           title: .genericErrorMessage,
           description: desc,
           cancelAction: cancelAction,
-          action: retryAction ?? retry
+          action: retryAction ?? { [weak self] in self?.retry() }
         )
       )
     }

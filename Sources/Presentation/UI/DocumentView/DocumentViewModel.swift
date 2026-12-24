@@ -54,8 +54,8 @@ final class DocumentViewModel<Router: RouterGraph>: ViewModel<Router, DocumentSt
       let source = DocumentSource.pdfUrl(uri)
       loadDocument(from: source)
     } else {
-      setErrorState {
-        self.router.pop()
+      setErrorState { [weak self] in
+        self?.router.pop()
       }
     }
   }
@@ -85,8 +85,8 @@ final class DocumentViewModel<Router: RouterGraph>: ViewModel<Router, DocumentSt
         .copy(error: nil)
       }
     } else {
-      setErrorState {
-        self.router.pop()
+      setErrorState { [weak self] in
+        self?.router.pop()
       }
     }
   }
@@ -99,7 +99,7 @@ final class DocumentViewModel<Router: RouterGraph>: ViewModel<Router, DocumentSt
           title: .genericErrorMessage,
           description: .genericErrorDocumentNotFound,
           cancelAction: cancelAction,
-          action: { Task { await self.initiate() } }
+          action: { [weak self] in Task { await self?.initiate() } }
         )
       )
     }

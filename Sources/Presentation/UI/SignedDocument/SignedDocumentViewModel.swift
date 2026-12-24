@@ -90,13 +90,13 @@ final class SignedDocumentViewModel<Router: RouterGraph>: ViewModel<Router, Sign
           .copy(error: nil)
         }
       } else {
-        setErrorState(.genericErrorDocumentNotFound) {
-          self.onCancel()
+        setErrorState(.genericErrorDocumentNotFound) { [weak self] in
+          self?.onCancel()
         }
       }
     } catch {
-      setErrorState(.genericServiceErrorMessage) {
-        self.retry()
+      setErrorState(.genericServiceErrorMessage) { [weak self] in
+        self?.retry()
       }
     }
   }
@@ -122,7 +122,7 @@ final class SignedDocumentViewModel<Router: RouterGraph>: ViewModel<Router, Sign
         error: ContentErrorView.Config(
           title: .genericErrorMessage,
           description: desc,
-          cancelAction: onCancel,
+          cancelAction: { [weak self] in self?.onCancel() },
           action: retryAction
         )
       )

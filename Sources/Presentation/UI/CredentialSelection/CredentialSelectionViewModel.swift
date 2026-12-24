@@ -60,8 +60,8 @@ final class CredentialSelectionViewModel<Router: RouterGraph>: ViewModel<Router,
     do {
       try await fetchCredentials()
     } catch {
-      setErrorState(.genericServiceErrorMessage) {
-        self.router.pop()
+      setErrorState(.genericServiceErrorMessage) { [weak self] in
+        self?.router.pop()
       }
     }
   }
@@ -96,17 +96,13 @@ final class CredentialSelectionViewModel<Router: RouterGraph>: ViewModel<Router,
         
         guard await openUrl(authorizationUrl) else {
           await interactor.cancelAuthorization()
-          setErrorState(.unableToOpenBrowser, retryAction: openAuthorization) {
-            self.setState { $0.copy(error: nil) }
-          }
+          setBrowserErrorState()
           return
         }
 
         onPause()
       } catch {
-        self.setErrorState(.genericServiceErrorMessage) {
-          self.setState { $0.copy(error: nil) }
-        }
+        setServiceErrorState()
       }
     }
   }
@@ -116,8 +112,8 @@ final class CredentialSelectionViewModel<Router: RouterGraph>: ViewModel<Router,
       let credentials = try await interactor.fetchCredentials()
       switch credentials {
       case .success(let credentials) where credentials.isEmpty:
-        setErrorState(.genericErrorCertificatesNotFound) {
-          self.router.pop()
+        setErrorState(.genericErrorCertificatesNotFound) { [weak self] in
+          self?.router.pop()
         }
       case .success(let credentials):
         setState {
@@ -136,6 +132,20 @@ final class CredentialSelectionViewModel<Router: RouterGraph>: ViewModel<Router,
     }
   }
   
+  private func setBrowserErrorState() {
+    setErrorState(
+      .unableToOpenBrowser,
+      retryAction: { [weak self] in self?.openAuthorization() },
+      cancelAction: { [weak self] in self?.setState { $0.copy(error: nil) } }
+    )
+  }
+
+  private func setServiceErrorState() {
+    setErrorState(.genericServiceErrorMessage) { [weak self] in
+      self?.setState { $0.copy(error: nil) }
+    }
+  }
+
   private func setErrorState(
     _ desc: LocalizableKey,
     retryAction: (() -> ())? = nil,
@@ -148,7 +158,7 @@ final class CredentialSelectionViewModel<Router: RouterGraph>: ViewModel<Router,
           title: .genericErrorMessage,
           description: desc,
           cancelAction: cancelAction,
-          action: retryAction ?? retry
+          action: retryAction ?? { [weak self] in self?.retry() }
         )
       )
     }
