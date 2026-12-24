@@ -37,7 +37,7 @@ struct SelectionItemData: Identifiable {
     leadingIcon: Image? = nil,
     leadingIconTint: Color = EudiRQESUi.requireTheme().color.black,
     trailingIcon: Image? = Image(systemName: "chevron.right"),
-    trailingIconTint: Color = Color.accentColor,
+    trailingIconTint: Color = EudiRQESUi.requireTheme().color.accent,
     enabled: Bool = true,
     action: (() -> Void)? = nil
   ) {

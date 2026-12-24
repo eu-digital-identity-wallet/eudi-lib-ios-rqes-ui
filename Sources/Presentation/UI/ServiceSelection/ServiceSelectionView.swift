@@ -75,7 +75,7 @@ private func content(
       Spacer()
       if selectedItem.wrappedValue == item {
         Image(systemName: "checkmark")
-          .foregroundColor(.accentColor)
+          .foregroundColor(EudiRQESUi.requireTheme().color.accent)
       }
     }
     .listRowInsets(EdgeInsets())

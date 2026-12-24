@@ -19,7 +19,7 @@ struct ContentErrorView: View {
           },
           label: {
             Image(systemName: "xmark")
-              .foregroundColor(.accentColor)
+              .foregroundColor(EudiRQESUi.requireTheme().color.accent)
           }
         )
       }

@@ -71,7 +71,7 @@ struct SelectionItemView: View {
         if let actionText = selectionItemData.actionText {
           Text(localization.get(with: actionText))
             .font(.caption2)
-            .foregroundColor(Color.accentColor)
+            .foregroundColor(EudiRQESUi.requireTheme().color.accent)
         }
 
         if let trailingIcon = selectionItemData.trailingIcon {

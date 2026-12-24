@@ -354,7 +354,7 @@ original file is never changed or deleted.
 
 ## Theming and rebranding
 
-The SDK renders its own screens with **its own theme** — your app's global styling (tint color, fonts, etc.) is not applied to them. It follows the system light/dark setting automatically (the colors and the wordmark that ship with the SDK provide matching light/dark variants). The theme is resolved once, from the `theme` you set on your `EudiRQESUiConfig`, when you create the `EudiRQESUi` instance — so it is effectively start-up configuration.
+The SDK renders its own screens with **its own theme** — your app's global styling (tint color, fonts, etc.) is not applied to them, except for the tint color of the buttons in the navigation bar. It follows the system light/dark setting automatically (the colors and the wordmark that ship with the SDK provide matching light/dark variants). The theme is resolved once, from the `theme` you set on your `EudiRQESUiConfig`, when you create the `EudiRQESUi` instance — so it is effectively start-up configuration.
 
 You can rebrand the SDK along three independent axes:
 

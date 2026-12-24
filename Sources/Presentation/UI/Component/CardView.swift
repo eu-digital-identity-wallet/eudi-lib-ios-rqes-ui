@@ -88,7 +88,7 @@ struct CardView: View {
           .resizable()
           .scaledToFit()
           .frame(width: 20, height: 20)
-          .foregroundStyle(Color.accentColor)
+          .foregroundStyle(EudiRQESUi.requireTheme().color.accent)
       }
     }
     .contentShape(Rectangle())
