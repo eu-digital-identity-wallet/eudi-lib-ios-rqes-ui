@@ -21,6 +21,7 @@ the [EUDI Wallet Reference Implementation project description](https://github.co
 * [Requirements](#requirements)
 * [Installation](#installation)
 * [How to use](#how-to-use)
+  * [Quick start](#quick-start)
   * [1. Configuration](#1-configuration)
     * [QTSPData fields](#qtspdata-fields)
     * [Signature level](#signature-level)
@@ -115,6 +116,15 @@ targets: [
 ```
 
 ## How to use
+
+### Quick start
+
+1. Add the [package](#installation).
+2. Implement `EudiRQESUiConfig` with the data that your QTSP gave you ([section 1](#1-configuration)).
+3. Create the SDK with it when your app starts ([section 2](#2-setup)).
+4. Register the callback link of the QTSP and pass its `code` and `state` to `resume`
+   ([sections 3](#3-deep-link-registration) and [4](#4-handling-the-callback)).
+5. Call `initiate` with the PDF to sign ([section 5](#5-initialization)).
 
 ### 1. Configuration
 
