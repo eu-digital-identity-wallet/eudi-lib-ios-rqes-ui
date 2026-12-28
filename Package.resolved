@@ -24,8 +24,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/eu-digital-identity-wallet/eudi-lib-ios-iso18013-data-model.git",
       "state" : {
-        "revision" : "6e598150071d5b1f13985375f7a3572ca1f4b6c6",
-        "version" : "1.0.0"
+        "revision" : "8ee38455089015d62872ad4bac20915b01009279",
+        "version" : "1.0.1"
       }
     },
     {
@@ -175,7 +175,7 @@
     {
       "identity" : "swiftcbor",
       "kind" : "remoteSourceControl",
-      "location" : "https://github.com/niscy-eudiw/SwiftCBOR.git",
+      "location" : "https://github.com/eu-digital-identity-wallet/SwiftCBOR.git",
       "state" : {
         "revision" : "89360f74e895effa3b65e5e2f2c1e359160f8b69",
         "version" : "0.7.0"
